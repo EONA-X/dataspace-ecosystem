@@ -84,6 +84,26 @@ abstract class AbstractParticipant extends AbstractEntity {
         });
     }
 
+    /**
+     * Like {@link #createEntry}, but the policy definition is posted as given (own @context, own @id) instead of
+     * being rewritten into the legacy prefix by {@link #createPolicyDefinition}. Idempotent: an already existing
+     * asset or policy definition (409) is skipped.
+     */
+    protected void createEntryWithPolicyDefinition(String assetId, String name, String description, Map<String, Object> dataAddressProps, JsonObject policyDefinition) {
+        withRetry(PROVISIONING_MAX_ATTEMPTS, () -> {
+            Map<String, Object> assetProps = Map.of(
+                    "name", name,
+                    "contenttype", "application/json",
+                    "version", "1.0",
+                    "description", description
+            );
+            createAssetOrSkip(assetId, assetProps, dataAddressProps);
+            postOrSkip(participantClient().baseManagementRequest().contentType(JSON).body(policyDefinition), "/v3/policydefinitions");
+            var policyId = policyDefinition.getString(ID);
+            participantClient().createContractDefinition(assetId, UUID.randomUUID().toString(), policyId, policyId);
+        });
+    }
+
     private void createAssetOrSkip(String assetId, Map<String, Object> properties, Map<String, Object> dataAddressProperties) {
         var requestBody = createObjectBuilder()
                 .add(CONTEXT, createObjectBuilder()

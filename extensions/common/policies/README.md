@@ -10,6 +10,7 @@ EDC extension providing DSE-specific ODRL constraint functions (membership, gene
 - [How It Works](#how-it-works)
 - [Architecture](#architecture)
 - [Usage](#usage)
+- [Declared terms (not evaluated)](#declared-terms-not-evaluated)
 - [Error Reporting](#error-reporting)
 - [Wiring / Deployment](#wiring--deployment)
 - [Testing](#testing)
@@ -17,7 +18,7 @@ EDC extension providing DSE-specific ODRL constraint functions (membership, gene
 
 ## Overview
 
-Eclipse EDC's ODRL policy engine ships generic operators (`EQ`, `HAS_PART`, ...) but no built-in notion of "does this participant hold a Verifiable Credential of type X with claim Y matching Z" — that has to be supplied as custom `AtomicConstraintRuleFunction`/`DynamicAtomicConstraintRuleFunction` implementations. This module supplies three such functions (membership check, arbitrary claim check, restricted catalog-discovery claim check), plus a `PolicyContext`/scope pair used by the authority's federated catalog to run the same evaluation *before* an offer is even published in the aggregated catalog, and a small patch to EDC's IATP/DCP scope derivation so the right credential types actually get requested from the holder's wallet.
+Eclipse EDC's ODRL policy engine ships generic operators (`EQ`, `HAS_PART`, ...) but no built-in notion of "does this participant hold a Verifiable Credential of type X with claim Y matching Z" — that has to be supplied as custom `AtomicConstraintRuleFunction`/`DynamicAtomicConstraintRuleFunction` implementations. This module supplies three such evaluated functions (membership check, arbitrary claim check, restricted catalog-discovery claim check), plus one declared-only function (`acceptedTerms`, see [Declared terms](#declared-terms-not-evaluated)), a `PolicyContext`/scope pair used by the authority's federated catalog to run the same evaluation *before* an offer is even published in the aggregated catalog, and a small patch to EDC's IATP/DCP scope derivation so the right credential types actually get requested from the holder's wallet.
 
 ## Problem it Solves
 
@@ -75,11 +76,13 @@ extensions/common/policies/
 │       ├── MembershipConstraintFunction.java     # "Membership" == "active" (holds any MembershipCredential)
 │       ├── JsonPathCredentialConstraintFunction.java   # "GenericClaim.$.<Type>.<path>" EQ/NEQ/IN/HAS_PART/IS_NONE_OF
 │       ├── CatalogDiscoveryConstraintFunction.java     # "RestrictedDiscoveryClaim.$.<Type>.<path>", shared claim-evaluation logic, narrower scope binding
+│       ├── AcceptedTermsConstraintFunction.java  # declared-only acceptedTerms: validate EQ + absolute IRI, evaluate = tripwire
+│       ├── DeclaredTermsPolicyContext.java       # PolicyContext + eox.profile.declared scope, never evaluated
 │       ├── CatalogDiscoveryPolicyContext.java    # PolicyContext + CATALOG_DISCOVERY_SCOPE, used by federated-catalog-filter
 │       ├── CredentialTypePredicate.java          # Predicate<VerifiableCredential> matching by type suffix
 │       ├── NonFullMemberDefaultDenyValidator.java  # PolicyValidatorRule: default-deny non-FullMember participants unless allowed
 │       ├── PolicyConstants.java                  # eox-policy terms, their IRIs in both namespaces (termIris, claimTermIri)
-│       └── PolicyEvaluationExtension.java        # ServiceExtension: registers namespace, functions, scope bindings, pre-validators
+│       └── PolicyEvaluationExtension.java        # ServiceExtension: registers namespace, functions, scope bindings, declared scope, pre-validators
 ├── src/main/resources/META-INF/services/
 │   └── org.eclipse.edc.spi.system.ServiceExtension   # IatpPatchExtension, PolicyEvaluationExtension
 └── src/test/java/org/eclipse/dse/iam/{core,policy}/
@@ -125,6 +128,41 @@ The examples use the compact `eox-policy:` form: with the connector's default co
 }
 ```
 Matches a holder whose `MembershipCredential.groups` claim contains `"EMDS"`, whether that claim arrives as a real JSON-LD list, a JSON-LD-collapsed scalar (holder has exactly one group), or — defensively — a still-serialized string (Postgres array literal / JSON array text).
+
+## Declared terms (not evaluated)
+
+`odrl:reviewPolicy` (action, `http://www.w3.org/ns/odrl/2/reviewPolicy`) and `eox-policy:acceptedTerms` (left operand, both namespaces) are **declared, not evaluated** (#1064): the connector stores them in policy definitions and carries them in offers and agreements, but no negotiation, transfer, catalog or discovery check ever looks at them. Promotion to an enforced term is tracked by [#1009](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1009).
+
+They are bound only to the scope `eox.profile.declared` (`DeclaredTermsPolicyContext`), which nothing evaluates. EDC's validation only needs a binding, whatever the scope, while `ScopeFilter` drops rules and constraints bound to a scope other than the evaluated one.
+
+What validation enforces on `acceptedTerms` (a `Duty` or a `Permission`):
+
+- operator `odrl:eq` only;
+- an absolute IRI right operand. The `{"@id": "..."}` form is accepted, thanks to `policy-definition-iri-right-operand`, which turns it into a string before validation;
+- anything else is rejected with a 400. A `Prohibition` carrying the term gets a 400 too (no function is registered for that rule kind).
+
+The function's `evaluate` is a tripwire: if it is ever reached it reports `Declared term '...' is not evaluated` and returns `false`.
+
+```json
+{
+  "@type": "odrl:Set",
+  "odrl:permission": [{
+    "odrl:action": "odrl:use",
+    "odrl:duty": [{
+      "odrl:action": "odrl:reviewPolicy",
+      "odrl:constraint": [{
+        "odrl:leftOperand": {"@id": "eox-policy:acceptedTerms"},
+        "odrl:operator": {"@id": "odrl:eq"},
+        "odrl:rightOperand": {"@id": "https://example.org/terms/v1"}
+      }]
+    }]
+  }]
+}
+```
+
+**Fail-open when everything is declared.** There is deliberately no guard: a policy whose permissions carry only declared terms evaluates as an empty policy, so it is open to every `FullMember`. `NonFullMemberDefaultDenyValidator` still applies at negotiation, transfer and discovery, and at catalog scope the offer is visible to all.
+
+**Second fail-open path.** A permission whose action is `odrl:reviewPolicy` is dropped whole by catalog, negotiation, transfer and discovery scopes, constraints included. Any `Membership`, `GenericClaim` or `RestrictedDiscoveryClaim` placed on it passes validation but is not enforced. Whether to reject such policies (all-declared permissions, evaluated constraints under a declared action, or `reviewPolicy` as a Permission action at all, allowing it only as a Duty or obligation) is a separate decision, tracked by [#1065](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1065).
 
 ## Error Reporting
 
@@ -229,6 +267,7 @@ Decode the returned `rawVc` (JWT, 2nd `.`-separated base64 segment) and confirm 
 - `MembershipConstraintFunctionTest`, `CredentialTypePredicateTest`, `DefaultScopeExtractorTest`, `PolicyEvaluationExtensionTest`, `NonFullMemberDefaultDenyValidatorTest` — one test class per remaining class.
 - `JsonPathCredentialConstraintFunctionTest` / `CatalogDiscoveryConstraintFunctionTest` — parameterized `evaluate` matrix (EQ/NEQ/IN/HAS_PART/IS_NONE_OF, namespaced claim keys, nested paths) plus dedicated cases for: scalar `HAS_PART` (JSON-LD singleton collapse), list `HAS_PART`, Postgres array-literal string claim, JSON array string claim, empty list-encoded string. The two production classes still differ in their `IN` right-operand parsing (`CatalogDiscoveryConstraintFunction.parseToList` vs `JsonPathCredentialConstraintFunction.parseRightOperandForInOperator`/`parseArrayString`) and left-operand term (`GENERIC_CLAIM_CONSTRAINT` vs `RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT`, both resolved in every namespace via `PolicyConstants.claimTermIri`), but the claim-evaluation core (`evaluateClaims`/`evaluateField`/`evaluateCollectionField`/`sanitizeClaims`/`sanitizeLeftOperand`) that used to be duplicated between them now lives once in `CredentialsUtils` — the two test classes still test it independently through each subclass's `evaluate`.
 - `StablePolicyNamespaceTest` (#799) — every case under both namespaces, the stable result compared with its legacy twin: the three functions' `canHandle`/`evaluate`, the scope bindings, a real `PolicyEngineImpl` + `RuleBindingRegistryImpl` wired by `PolicyEvaluationExtension` (catalog, negotiation, transfer and catalog-discovery scopes), policy validation (stable left operands accepted, unknown terms still rejected), the `NonFullMemberDefaultDenyValidator` allow constraint, and the `eox-policy` prefix.
+- `DeclaredTermsTest` (#1064) — real engine: `reviewPolicy`/`acceptedTerms` pass validation (Duty and Permission, both namespaces), bad operators and non-IRI right operands (including compact IRIs such as `eox-policy:terms`) are rejected on both rule kinds, Prohibitions are rejected, the declared scope is registered and only these terms are bound to it, declared terms are filtered out at catalog, negotiation, transfer and discovery (FullMember permitted, Membership still denies), a declared-only policy and a `reviewPolicy` permission carrying an enforced constraint are stored and not enforced (#1065), and the function's `evaluate` is a tripwire.
 - `NonFullMemberDefaultDenyValidatorTest` — calls `apply(Policy, C)` directly against fixture `ParticipantAgent`/`Policy`/VC data (same seam style as the constraint-function tests, no live `PolicyEngine`/DCP presentation); covers FullMember with/without allow, non-FullMember with matching/non-matching (wrong operator, wrong value, nested in a `MultiplicityConstraint`) allow, no-`MembershipCredential` with/without allow, and a malformed `vc` claim.
 
 ```bash

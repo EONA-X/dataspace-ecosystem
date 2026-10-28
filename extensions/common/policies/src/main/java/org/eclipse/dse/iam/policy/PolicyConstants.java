@@ -3,6 +3,7 @@ package org.eclipse.dse.iam.policy;
 import java.util.List;
 import java.util.Optional;
 
+import static org.eclipse.edc.policy.model.OdrlNamespace.ODRL_SCHEMA;
 import static org.eclipse.edc.spi.core.CoreConstants.DSE_POLICY_NAMESPACES;
 import static org.eclipse.edc.spi.core.CoreConstants.DSE_POLICY_NS;
 
@@ -32,6 +33,17 @@ public interface PolicyConstants {
      * Legacy-namespace IRI of {@link #RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT}.
      */
     String DSE_RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT = DSE_POLICY_NS + RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT;
+
+    String ACCEPTED_TERMS_CONSTRAINT = "acceptedTerms";
+    /**
+     * Legacy-namespace IRI of {@link #ACCEPTED_TERMS_CONSTRAINT}.
+     */
+    String DSE_ACCEPTED_TERMS_CONSTRAINT = DSE_POLICY_NS + ACCEPTED_TERMS_CONSTRAINT;
+
+    /**
+     * The ODRL {@code reviewPolicy} action, declared but not evaluated.
+     */
+    String REVIEW_POLICY_ACTION = ODRL_SCHEMA + "reviewPolicy";
 
     /**
      * The IRIs of an eox-policy term, one per accepted namespace, stable first.

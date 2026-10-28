@@ -18,4 +18,6 @@ dependencies {
     api(project(":spi:federated-catalog-filter-spi"))
     testImplementation(libs.edc.core.junit)
     testImplementation(libs.edc.spi.policy.engine.lib)
+    testImplementation(libs.edc.spi.policy.context)
+    testImplementation(libs.edc.spi.policy.monitor)
 }

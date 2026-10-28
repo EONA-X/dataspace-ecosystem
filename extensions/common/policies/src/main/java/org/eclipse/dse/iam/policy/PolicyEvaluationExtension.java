@@ -6,6 +6,7 @@ import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProces
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
 import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
+import org.eclipse.edc.policy.model.Duty;
 import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.spi.monitor.Monitor;
@@ -16,10 +17,14 @@ import java.util.List;
 import java.util.Set;
 
 import static org.eclipse.dse.iam.policy.CatalogDiscoveryPolicyContext.CATALOG_DISCOVERY_SCOPE;
+import static org.eclipse.dse.iam.policy.DeclaredTermsPolicyContext.DECLARED_SCOPE;
+import static org.eclipse.dse.iam.policy.PolicyConstants.ACCEPTED_TERMS_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.GENERIC_CLAIM_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.MEMBERSHIP_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT;
+import static org.eclipse.dse.iam.policy.PolicyConstants.REVIEW_POLICY_ACTION;
 import static org.eclipse.dse.iam.policy.PolicyConstants.startsWithTerm;
+import static org.eclipse.dse.iam.policy.PolicyConstants.termIris;
 import static org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext.CATALOG_SCOPE;
 import static org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext.NEGOTIATION_SCOPE;
 import static org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext.TRANSFER_SCOPE;
@@ -59,6 +64,7 @@ public class PolicyEvaluationExtension implements ServiceExtension {
     @Override
     public void initialize(ServiceExtensionContext context) {
         registerNamespaces();
+        registerScopes();
         registerFunctions();
         registerBindings();
         registerPreValidators();
@@ -71,6 +77,13 @@ public class PolicyEvaluationExtension implements ServiceExtension {
      */
     private void registerNamespaces() {
         jsonLdService.registerNamespace(DSE_POLICY_PREFIX, DSE_POLICY_PROFILE_NS);
+    }
+
+    /**
+     * The declared scope is registered so that its bindings and functions are accepted, but no component evaluates it.
+     */
+    private void registerScopes() {
+        policyEngine.registerScope(DECLARED_SCOPE, DeclaredTermsPolicyContext.class);
     }
 
     private void registerFunctions() {
@@ -87,6 +100,9 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         policyEngine.registerFunction(ContractNegotiationPolicyContext.class, Permission.class, new CatalogDiscoveryConstraintFunction<>());
         policyEngine.registerFunction(TransferProcessPolicyContext.class, Permission.class, new CatalogDiscoveryConstraintFunction<>());
         policyEngine.registerFunction(CatalogDiscoveryPolicyContext.class, Permission.class, new CatalogDiscoveryConstraintFunction<>());
+
+        policyEngine.registerFunction(DeclaredTermsPolicyContext.class, Permission.class, new AcceptedTermsConstraintFunction<>());
+        policyEngine.registerFunction(DeclaredTermsPolicyContext.class, Duty.class, new AcceptedTermsConstraintFunction<>());
     }
 
     private void registerPreValidators() {
@@ -104,7 +120,11 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         ruleBindingRegistry.dynamicBind(s -> startsWithTerm(s, MEMBERSHIP_CONSTRAINT) ? RULE_SCOPES : Set.of());
         ruleBindingRegistry.dynamicBind(s -> startsWithTerm(s, RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT) ? Set.of(CATALOG_DISCOVERY_SCOPE, NEGOTIATION_SCOPE, TRANSFER_SCOPE) : Set.of());
         RULE_SCOPES.forEach(scope -> ruleBindingRegistry.bind(ODRL_USE_ACTION_ATTRIBUTE, scope));
-        
+
+        // declared, not evaluated: bound to the declared scope only, so validation accepts them and every evaluator ignores them
+        ruleBindingRegistry.bind(REVIEW_POLICY_ACTION, DECLARED_SCOPE);
+        termIris(ACCEPTED_TERMS_CONSTRAINT).forEach(iri -> ruleBindingRegistry.bind(iri, DECLARED_SCOPE));
+
         for (var action : ADDITIONAL_ODRL_ACTIONS) {
             RULE_SCOPES.forEach(scope -> ruleBindingRegistry.bind(action, scope));
         }

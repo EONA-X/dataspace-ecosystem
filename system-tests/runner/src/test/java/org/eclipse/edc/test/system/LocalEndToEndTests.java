@@ -83,6 +83,7 @@ import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_OAUTH2
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_PROFILE_NS_NONE_OF;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_PROFILE_NS_NONE_OF_EXCLUDED;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_ROUTE_DOMAIN_RESTRICTED;
+import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_TDAC_TERMS;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_TRAVEL_DOMAIN_RESTRICTED;
 import static org.eclipse.edc.test.system.LocalProvider.EMBEDDED_QUERY_PARAM;
 import static org.eclipse.edc.test.system.LocalProvider.OAUTH2_CLIENT_SECRET;
@@ -120,6 +121,11 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
     private static String kafkacatPod = null;
 
     private static final int CREDENTIAL_REQUEST_MAX_ATTEMPTS = 5;
+
+    // #1064: The Data Appeal Company's terms v1.1 (spike), published verbatim with its own @context (stable namespace)
+    private static final String TDAC_TERMS_POLICY_RESOURCE = "/policies/tdac-api-terms-1.1.json";
+    private static final String TDAC_TERMS_POLICY_ID = "tdac-api-terms-1.1";
+    private static final String TDAC_TERMS_IRI = "https://datappeal.io/terms:tdac-api-1.1";
 
     private static final int VC_STATUS_ISSUED = VcStatus.ISSUED.code();
 
@@ -400,12 +406,38 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 "proxyQueryParams", Boolean.TRUE.toString()
         ), restrictedDiscoveryClaimConstraint(DOMAIN_CREDENTIAL_TYPE, "domain", "odrl:eq", DOMAIN_TRAVEL));
 
+        // #1064: asset published under the TDAC terms policy (reviewPolicy duty + acceptedTerms), declared only
+        PROVIDER.createEntryWithPolicyDefinition(ASSET_ID_REST_API_TDAC_TERMS, "Test Asset REST - TDAC terms", "a basic REST API published under the TDAC terms v1.1 policy", Map.of(
+                "type", "HttpData",
+                "baseUrl", "http://provider-backend:8080/api/provider/data",
+                "proxyQueryParams", Boolean.TRUE.toString()
+        ), tdacTermsPolicyDefinition());
+
         // asset published by the consumer itself, so its own catalog is no longer empty
         CONSUMER.createEntry(ASSET_ID_CONSUMER_REST_API, "Consumer REST API", "a basic REST API published by the consumer", Map.of(
                 "type", "HttpData",
                 "baseUrl", "http://provider-backend:8080/api/provider/data",
                 "proxyQueryParams", Boolean.TRUE.toString()
         ));
+    }
+
+    /**
+     * The policy file's "policy" object, sent with the file's own @context. Only @vocab (the management API's EDC
+     * namespace, needed for the "policy" key) and the PolicyDefinition type are added around it.
+     */
+    private static JsonObject tdacTermsPolicyDefinition() {
+        try (var in = LocalEndToEndTests.class.getResourceAsStream(TDAC_TERMS_POLICY_RESOURCE);
+                var reader = Json.createReader(in)) {
+            var file = reader.readObject();
+            return Json.createObjectBuilder()
+                    .add("@context", Json.createObjectBuilder(file.getJsonObject("@context")).add("@vocab", EDC_NAMESPACE))
+                    .add("@type", "PolicyDefinition")
+                    .add(ID, file.getString(ID))
+                    .add("policy", file.getJsonObject("policy"))
+                    .build();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static JsonObject profileGenericClaimConstraint(String credentialType, String path, String operator, String rightOperand) {
@@ -904,6 +936,131 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                     .then()
                     .log().ifError()
                     .statusCode(204);
+        }
+    }
+
+    @Nested
+    class DeclaredTermsTest {
+
+        // #1064: odrl:reviewPolicy + eox-policy:acceptedTerms are declared, not enforced: they are stored, carried
+        // in the offer and recorded in the agreement, but never block a negotiation (the proof of acceptance is #1009).
+
+        @Test
+        void policy_definition_tdac_terms_is_stored_with_declared_terms() {
+            // creation is proven by this GET: the definition is provisioned in beforeAll (a rejected POST fails
+            // loudly there) after the database reset, so a stale definition cannot satisfy it
+            var response = PROVIDER.participantClient().baseManagementRequest()
+                    .get("/v3/policydefinitions/" + TDAC_TERMS_POLICY_ID)
+                    .then()
+                    .log().ifError()
+                    .statusCode(200)
+                    .extract().body().asString();
+
+            var definition = parseJson(response);
+            var policy = firstOf(definition, "policy");
+            assertThat(policy).as("policy of the definition").isNotNull();
+            assertDeclaredTermsDuty(policy);
+            assertThat(actionIds(children(policy, "prohibition")))
+                    .anyMatch(id -> id.endsWith("distribute"))
+                    .anyMatch(id -> id.endsWith("transfer"));
+        }
+
+        @Test
+        void catalog_tdac_terms_offer_carries_review_policy_duty() {
+            // compared on the serialized offer: the IRIs may be compacted differently depending on the catalog context
+            var dataset = CONSUMER.participantClient().getDatasetForAsset(PROVIDER.participantClient(), ASSET_ID_REST_API_TDAC_TERMS);
+
+            var offer = firstOf(parseJson(dataset.toString()), "hasPolicy");
+            assertThat(offer).as("offer policy of the dataset").isNotNull();
+            assertDeclaredTermsDuty(offer);
+        }
+
+        @Test
+        void contract_negotiation_tdac_terms_success_and_agreement_records_terms() {
+            var negoId = CONSUMER.participantClient().initContractNegotiation(PROVIDER.participantClient(), ASSET_ID_REST_API_TDAC_TERMS);
+            await().atMost(TEST_TIMEOUT).untilAsserted(() -> {
+                var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
+                assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
+            });
+
+            var agreementId = CONSUMER.participantClient().baseManagementRequest()
+                    .get("/v3/contractnegotiations/" + negoId)
+                    .then().statusCode(200)
+                    .extract().body().jsonPath().getString("contractAgreementId");
+            var agreement = CONSUMER.participantClient().baseManagementRequest()
+                    .get("/v3/contractagreements/" + agreementId)
+                    .then().log().ifError().statusCode(200)
+                    .extract().body().asString();
+
+            var policy = firstOf(parseJson(agreement), "policy");
+            assertThat(policy).as("policy of the agreement").isNotNull();
+            assertDeclaredTermsDuty(policy);
+        }
+
+        // the keys may be compacted (odrl:duty) or expanded (http://www.w3.org/ns/odrl/2/duty): match on the local name
+        private JsonNode parseJson(String json) {
+            try {
+                return OBJECT_MAPPER.readTree(json);
+            } catch (JsonProcessingException e) {
+                throw new AssertionError("invalid JSON: " + json, e);
+            }
+        }
+
+        private List<JsonNode> children(JsonNode node, String localName) {
+            var result = new ArrayList<JsonNode>();
+            node.fields().forEachRemaining(entry -> {
+                var key = entry.getKey();
+                if (key.equals(localName) || key.endsWith(":" + localName) || key.endsWith("/" + localName) || key.endsWith("#" + localName)) {
+                    var value = entry.getValue();
+                    if (value.isArray()) {
+                        value.forEach(result::add);
+                    } else {
+                        result.add(value);
+                    }
+                }
+            });
+            return result;
+        }
+
+        private JsonNode firstOf(JsonNode node, String localName) {
+            return children(node, localName).stream().findFirst().orElse(null);
+        }
+
+        private String idOrValue(JsonNode node) {
+            if (node == null) {
+                return "";
+            }
+            if (node.isArray()) {
+                return node.isEmpty() ? "" : idOrValue(node.get(0));
+            }
+            if (node.isObject()) {
+                var id = node.get("@id");
+                return id != null ? id.asText() : node.has("@value") ? node.get("@value").asText() : "";
+            }
+            return node.asText();
+        }
+
+        private List<String> actionIds(List<JsonNode> rules) {
+            return rules.stream().map(rule -> idOrValue(firstOf(rule, "action"))).collect(Collectors.toList());
+        }
+
+        // the acceptedTerms constraint must sit inside a reviewPolicy duty of a permission, with the terms IRI
+        private void assertDeclaredTermsDuty(JsonNode policy) {
+            var duties = children(policy, "permission").stream()
+                    .flatMap(permission -> children(permission, "duty").stream())
+                    .collect(Collectors.toList());
+            assertThat(duties).as("duties of the permissions").anyMatch(this::isReviewPolicyOnAcceptedTerms);
+        }
+
+        private boolean isReviewPolicyOnAcceptedTerms(JsonNode duty) {
+            if (!idOrValue(firstOf(duty, "action")).endsWith("reviewPolicy")) {
+                return false;
+            }
+            return children(duty, "constraint").stream().anyMatch(constraint -> {
+                var leftOperand = idOrValue(firstOf(constraint, "leftOperand"));
+                var rightOperand = idOrValue(firstOf(constraint, "rightOperand"));
+                return leftOperand.endsWith("acceptedTerms") && TDAC_TERMS_IRI.equals(rightOperand);
+            });
         }
     }
 
