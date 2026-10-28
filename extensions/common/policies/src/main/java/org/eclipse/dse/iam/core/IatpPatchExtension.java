@@ -11,24 +11,27 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 
 import java.util.Set;
 
-import static org.eclipse.edc.spi.core.CoreConstants.DSE_READ_DOMAIN_CREDENTIAL_SCOPE;
-import static org.eclipse.edc.spi.core.CoreConstants.DSE_READ_MEMBERSHIP_CREDENTIAL_SCOPE;
+import static org.eclipse.edc.spi.core.CoreConstants.DSE_VC_TYPE_SCOPE_ALIAS;
 
 
 public class IatpPatchExtension implements ServiceExtension {
 
-    private static final Set<String> READ_CREDENTIAL_SCOPES = Set.of(DSE_READ_MEMBERSHIP_CREDENTIAL_SCOPE, DSE_READ_DOMAIN_CREDENTIAL_SCOPE);
+    private static final String READ_MEMBERSHIP_CREDENTIAL_SCOPE = "%s:MembershipCredential:read".formatted(DSE_VC_TYPE_SCOPE_ALIAS);
+
+    private static final String READ_DOMAIN_CREDENTIAL_SCOPE = "%s:DomainCredential:read".formatted(DSE_VC_TYPE_SCOPE_ALIAS);
+
+    private static final String READ_ALL_CREDENTIAL_SCOPE = "%s:VerifiableCredential:read".formatted(DSE_VC_TYPE_SCOPE_ALIAS);
 
     @Inject
     private PolicyEngine policyEngine;
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        policyEngine.registerPostValidator(RequestCatalogPolicyContext.class, new DefaultScopeExtractor<>(READ_CREDENTIAL_SCOPES));
-        policyEngine.registerPostValidator(RequestContractNegotiationPolicyContext.class, new DefaultScopeExtractor<>(READ_CREDENTIAL_SCOPES));
-        policyEngine.registerPostValidator(RequestTransferProcessPolicyContext.class, new DefaultScopeExtractor<>(READ_CREDENTIAL_SCOPES));
-        policyEngine.registerPostValidator(RequestCatalogDiscoveryContext.class, new DefaultScopeExtractor<>(READ_CREDENTIAL_SCOPES));
-        policyEngine.registerPostValidator(RequestTelemetryPolicyContext.class, new DefaultScopeExtractor<>(READ_CREDENTIAL_SCOPES));
+        policyEngine.registerPostValidator(RequestCatalogPolicyContext.class, new DefaultScopeExtractor<>(Set.of(READ_ALL_CREDENTIAL_SCOPE)));
+        policyEngine.registerPostValidator(RequestContractNegotiationPolicyContext.class, new DefaultScopeExtractor<>(Set.of(READ_ALL_CREDENTIAL_SCOPE)));
+        policyEngine.registerPostValidator(RequestTransferProcessPolicyContext.class, new DefaultScopeExtractor<>(Set.of(READ_ALL_CREDENTIAL_SCOPE)));
+        policyEngine.registerPostValidator(RequestCatalogDiscoveryContext.class, new DefaultScopeExtractor<>(Set.of(READ_ALL_CREDENTIAL_SCOPE)));
+        policyEngine.registerPostValidator(RequestTelemetryPolicyContext.class, new DefaultScopeExtractor<>(Set.of(READ_ALL_CREDENTIAL_SCOPE)));
     }
 }
 

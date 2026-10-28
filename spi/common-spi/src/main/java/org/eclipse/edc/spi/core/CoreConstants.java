@@ -27,14 +27,4 @@ public interface CoreConstants {
     List<String> DSE_POLICY_NAMESPACES = List.of(DSE_POLICY_PROFILE_NS, DSE_POLICY_NS);
 
     String DSE_VC_TYPE_SCOPE_ALIAS = "org.eclipse.dse.vc.type";
-
-    /**
-     * Concrete credential-type scopes for VP requests — never a "VerifiableCredential" wildcard: EDC's
-     * EdcScopeToCriterionTransformer turns that into a type-contains-"VerifiableCredential" filter matching every
-     * credential, and CredentialQueryResolverImpl applies it with QuerySpec's default limit of 50, no ordering —
-     * past 50 non-membership credentials, the relevant MembershipCredential/DomainCredential can silently fall
-     * outside that page (dse!144).
-     */
-    String DSE_READ_MEMBERSHIP_CREDENTIAL_SCOPE = "%s:MembershipCredential:read".formatted(DSE_VC_TYPE_SCOPE_ALIAS);
-    String DSE_READ_DOMAIN_CREDENTIAL_SCOPE = "%s:DomainCredential:read".formatted(DSE_VC_TYPE_SCOPE_ALIAS);
 }
