@@ -116,7 +116,9 @@ class CatalogFilteringControllerTest {
         assertThat(params.getStringClaim("iss")).isEqualTo(OWN_DID);
         assertThat(params.getStringClaim("sub")).isEqualTo(OWN_DID);
         assertThat(params.getStringClaim("aud")).isEqualTo(AUTHORITY_DID);
-        assertThat((String) params.getClaims().get("scope")).contains("VerifiableCredential:read");
+        assertThat((String) params.getClaims().get("scope"))
+                .contains("MembershipCredential:read")
+                .contains("DomainCredential:read");
     }
 
     @Test

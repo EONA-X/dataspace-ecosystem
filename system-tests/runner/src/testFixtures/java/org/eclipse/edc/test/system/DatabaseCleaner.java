@@ -50,6 +50,25 @@ public class DatabaseCleaner {
      * which never matches a NULL column in SQL, so it silently reaps nothing.
      */
     private static final String PURGE_JTI_VALIDATION_SQL = "TRUNCATE TABLE edc_jti_validation CASCADE;";
+    /**
+     * Deletes DomainCredential rows from credential_resource: one accumulates per requestCredential() call and
+     * is never revisited, so past ~50 rows for a participant, EDC's CredentialQueryResolverImpl (QuerySpec
+     * default limit=50, no ordering) can drop the MembershipCredential a policy needs out of the page it
+     * returns (dse!144). Scoped to usage='Holder' (CredentialUsage enum name, stored verbatim — never
+     * 'StatusList'/'IssuanceTracking') and to DomainCredential specifically.
+     * Keeps the single most recent ISSUED (vc_state=500) row instead of deleting all of them: every
+     * catalog/negotiation/transfer scope unconditionally requires DomainCredential:read, so zero presentable
+     * rows fails every subsequent VP presentation. Anchored on vc_state, not just recency, because a
+     * newly-inserted renewal row can sit in a non-terminal state (REQUESTING/REQUESTED/ISSUING) before becoming
+     * presentable — picking it over an already-valid ISSUED row would strand the participant with nothing
+     * presentable until the renewal lands.
+     */
+    private static final String PURGE_DOMAIN_CREDENTIAL_RESOURCES_SQL =
+            "DELETE FROM credential_resource WHERE usage = 'Holder' " +
+                    "AND (verifiable_credential->'type')::jsonb ? 'DomainCredential' AND vc_state = 500 " +
+                    "AND id <> (SELECT id FROM credential_resource WHERE usage = 'Holder' " +
+                    "AND (verifiable_credential->'type')::jsonb ? 'DomainCredential' AND vc_state = 500 " +
+                    "ORDER BY create_timestamp DESC LIMIT 1);";
 
     private static final String CONTROL_PATH = "/tmp/dse-e2e-ssh-" + ProcessHandle.current().pid() + ".sock";
 
@@ -85,14 +104,15 @@ public class DatabaseCleaner {
     }
 
     /**
-     * Purges edc_holder_credentialrequest dead ends, expired edc_lease rows, and stale
-     * edc_jti_validation entries in a single SSH/kubectl-exec/psql round trip — beforeAll/afterAll always run these three
-     * back-to-back for the same participant/pod, no reason to pay three separate connection
-     * handshakes for it. No behavior change from three separate calls: without
+     * Purges edc_holder_credentialrequest dead ends, expired edc_lease rows, stale edc_jti_validation
+     * entries, and accumulated DomainCredential rows in a single SSH/kubectl-exec/psql round trip —
+     * beforeAll/afterAll always run these back-to-back for the same participant/pod, no reason to pay
+     * separate connection handshakes for it. No behavior change from separate calls: without
      * -1/--single-transaction, psql still autocommits each `;`-separated statement independently.
      */
     public static void purgeStaleEntries(String participant) {
-        psql(participant, PURGE_DEAD_CREDENTIAL_REQUESTS_SQL + PURGE_EXPIRED_LEASES_SQL + PURGE_JTI_VALIDATION_SQL);
+        psql(participant, PURGE_DEAD_CREDENTIAL_REQUESTS_SQL + PURGE_EXPIRED_LEASES_SQL + PURGE_JTI_VALIDATION_SQL +
+                PURGE_DOMAIN_CREDENTIAL_RESOURCES_SQL);
     }
 
     private static void validate(List<String> tables) {

@@ -34,29 +34,32 @@ image_exists() {
     "https://${REGISTRY_HOST}/v2/${REGISTRY_NS_DSE}/${1}-postgresql-hashicorpvault/manifests/${TAG}"
 }
 
-TASKS=""
+BUILT_ANY=0
 for m in $(cut -d: -f2 "${PAIRS_FILE}" | sort -u); do
   if [ "${CI_PIPELINE_SOURCE:-}" = "schedule" ] && image_exists "$m"; then
     echo "build-package: ${m}:${TAG} already on Harbor, skip"
     continue
   fi
-  TASKS="$TASKS :launchers:${m}:${m}-postgresql-hashicorpvault:shadowJar"
-  TASKS="$TASKS :launchers:${m}:${m}-postgresql-hashicorpvault:dockerize"
+  BUILT_ANY=1
+
+  # --no-daemon per module: one Gradle Daemon building all ~10 modules keeps dockerize's
+  # Docker API connection open for the whole job, which reliably drops with a Broken pipe
+  # past module 8-9 (pipeline 12410). Fresh JVM/client per module avoids it (~10-20s extra
+  # startup per module).
+  #
+  # No --build-cache: the GitLab cache only restores 0_gradle/wrapper/..., never
+  # cache/caches/build-cache-1, so Gradle's local build cache is pure disk waste here --
+  # previously filled the runner's disk mid-build (#21611).
+  ./gradlew --no-daemon \
+    ":launchers:${m}:${m}-postgresql-hashicorpvault:shadowJar" \
+    ":launchers:${m}:${m}-postgresql-hashicorpvault:dockerize" \
+    -PregistryHost="${REGISTRY_HOST}" \
+    -PregistryNs="${REGISTRY_NS_DSE}" \
+    -PimageTags="${TAG}" \
+    -Pdocker.image.tags="${TAG}" \
+    -Pdocker.registry="${REGISTRY_HOST}/${REGISTRY_NS_DSE}"
 done
 
-if [ -z "$TASKS" ]; then
+if [ "$BUILT_ANY" -eq 0 ]; then
   echo "build-package: nothing to build"
-  exit 0
 fi
-
-# No --build-cache here on purpose: CACHE_POLICY=pull + the restored GitLab cache only
-# cover 0_gradle/wrapper/..., never cache/caches/build-cache-1 -- so every entry Gradle's
-# local build cache writes during this job is pure disk waste, never reused. Across ~10
-# modules that filled the runner's disk (see #21611: "No space left on device" on module
-# 9/10, after 8 successful builds).
-./gradlew $TASKS \
-  -PregistryHost="${REGISTRY_HOST}" \
-  -PregistryNs="${REGISTRY_NS_DSE}" \
-  -PimageTags="${TAG}" \
-  -Pdocker.image.tags="${TAG}" \
-  -Pdocker.registry="${REGISTRY_HOST}/${REGISTRY_NS_DSE}"
