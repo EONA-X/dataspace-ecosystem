@@ -13,9 +13,11 @@ import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.spi.system.configuration.Config;
 import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -29,6 +31,7 @@ import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.P
 import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.PUBLIC_KEY_ALIAS_PROPERTY;
 import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.SUPERUSER_SERVICES_PROPERTY;
 import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.VAULT_CONFIG_PROPERTY;
+import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.VAULT_FOLDER_PROPERTY;
 import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.VAULT_TOKEN_PROPERTY;
 import static org.eclipse.dse.identityhub.seed.ParticipantContextSeedExtension.VAULT_URL_PROPERTY;
 import static org.mockito.ArgumentMatchers.any;
@@ -132,6 +135,70 @@ class ParticipantContextSeedExtensionTest {
         ext.start();
 
         verify(participantContextService).createParticipantContext(any());
+    }
+
+    @Test
+    void createSuperUser_shouldNotSeedFolderPath_whenNoFolderConfigured(ParticipantContextSeedExtension ext, ServiceExtensionContext context) {
+        when(participantContextService.getParticipantContext(PARTICIPANT_ID))
+                .thenReturn(ServiceResult.notFound("not found"));
+        when(vault.resolveSecret(PUBLIC_KEY_ALIAS)).thenReturn(UUID.randomUUID().toString());
+        when(participantContextService.createParticipantContext(
+                assertArg(participantManifest -> assertThat((String) participantManifest.getProperty(VAULT_CONFIG_PROPERTY)).doesNotContain("folderPath")))
+        ).thenReturn(ServiceResult.success(new CreateParticipantContextResponse("some-key", null, null)));
+
+        ext.initialize(context);
+        ext.start();
+
+        verify(participantContextService).createParticipantContext(any());
+    }
+
+    @Nested
+    class WithVaultFolderConfigured {
+
+        private final String folder = "dse-" + PARTICIPANT_ID;
+
+        @BeforeEach
+        void setupFolder(ServiceExtensionContext context) {
+            when(context.getConfig()).thenReturn(configWithFolder(folder));
+        }
+
+        @Test
+        void createSuperUser_shouldSeedFolderPath(ParticipantContextSeedExtension ext, ServiceExtensionContext context) {
+            when(participantContextService.getParticipantContext(PARTICIPANT_ID))
+                    .thenReturn(ServiceResult.notFound("not found"));
+            when(vault.resolveSecret(PUBLIC_KEY_ALIAS)).thenReturn(UUID.randomUUID().toString());
+            when(participantContextService.createParticipantContext(
+                    assertArg(participantManifest -> assertThat((String) participantManifest.getProperty(VAULT_CONFIG_PROPERTY))
+                            .contains("\"folderPath\":\"" + folder + "\"").contains(VAULT_URL)))
+            ).thenReturn(ServiceResult.success(new CreateParticipantContextResponse("some-key", null, null)));
+
+            ext.initialize(context);
+            ext.start();
+
+            verify(participantContextService).createParticipantContext(any());
+        }
+
+        @Test
+        void superUserAlreadyExists_shouldReseedFolderPath(ParticipantContextSeedExtension ext, ServiceExtensionContext context) {
+            when(participantContextService.getParticipantContext(PARTICIPANT_ID))
+                    .thenReturn(ServiceResult.success(mock()));
+
+            ext.initialize(context);
+            ext.start();
+
+            verify(configService).save(assertArg(cfg -> assertThat(cfg.getPrivateEntries().get(VAULT_CONFIG_PROPERTY))
+                    .contains("\"folderPath\":\"" + folder + "\"")));
+        }
+    }
+
+    private Config configWithFolder(String folder) {
+        return ConfigFactory.fromMap(Map.of(PUBLIC_KEY_ALIAS_PROPERTY, PUBLIC_KEY_ALIAS,
+                PRIVATE_KEY_ALIAS_PROPERTY, PRIVATE_KEY_ALIAS,
+                SUPERUSER_SERVICES_PROPERTY, typeManager.writeValueAsString(services),
+                "edc.participant.id", PARTICIPANT_ID,
+                VAULT_URL_PROPERTY, VAULT_URL,
+                VAULT_TOKEN_PROPERTY, VAULT_TOKEN,
+                VAULT_FOLDER_PROPERTY, folder));
     }
 
     @Test

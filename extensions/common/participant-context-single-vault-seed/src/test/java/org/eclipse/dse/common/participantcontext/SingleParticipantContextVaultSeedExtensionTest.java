@@ -49,6 +49,15 @@ class SingleParticipantContextVaultSeedExtensionTest {
         }
 
         @Test
+        void configStore_shouldNotSeedFolderPath_whenNoFolderConfigured(SingleParticipantContextVaultSeedExtension ext, ServiceExtensionContext context) {
+            var store = ext.participantContextConfigStore(context);
+            var config = store.get(PARTICIPANT_ID);
+
+            var vaultConfigJson = config.getPrivateEntries().get("edc.vault.hashicorp.config");
+            assertThat(vaultConfigJson).doesNotContain("folderPath");
+        }
+
+        @Test
         void configStore_shouldReturnNull_forUnknownParticipant(SingleParticipantContextVaultSeedExtension ext, ServiceExtensionContext context) {
             var store = ext.participantContextConfigStore(context);
 
@@ -78,6 +87,31 @@ class SingleParticipantContextVaultSeedExtensionTest {
             var resolver = ext.participantIdentityResolver();
 
             assertThat(resolver.getParticipantId("any-context", "any-protocol")).isEqualTo(PARTICIPANT_ID);
+        }
+    }
+
+    @Nested
+    class WithVaultFolderConfigured {
+
+        private static final String VAULT_FOLDER = "dse-" + PARTICIPANT_ID;
+
+        @BeforeEach
+        void setup(ServiceExtensionContext context) {
+            context.registerService(TypeManager.class, typeManager);
+            when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(
+                    "edc.participant.id", PARTICIPANT_ID,
+                    "edc.vault.hashicorp.url", VAULT_URL,
+                    "edc.vault.hashicorp.token", VAULT_TOKEN,
+                    "edc.vault.hashicorp.folder", VAULT_FOLDER)));
+        }
+
+        @Test
+        void configStore_shouldSeedFolderPath(SingleParticipantContextVaultSeedExtension ext, ServiceExtensionContext context) {
+            var store = ext.participantContextConfigStore(context);
+            var config = store.get(PARTICIPANT_ID);
+
+            var vaultConfigJson = config.getPrivateEntries().get("edc.vault.hashicorp.config");
+            assertThat(vaultConfigJson).contains("\"folderPath\":\"" + VAULT_FOLDER + "\"").contains(VAULT_URL);
         }
     }
 

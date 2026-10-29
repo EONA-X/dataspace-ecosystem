@@ -17,6 +17,7 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +35,7 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
     public static final String VAULT_CONFIG_PROPERTY = "edc.vault.hashicorp.config";
     public static final String VAULT_URL_PROPERTY = "edc.vault.hashicorp.url";
     public static final String VAULT_TOKEN_PROPERTY = "edc.vault.hashicorp.token";
+    public static final String VAULT_FOLDER_PROPERTY = "edc.vault.hashicorp.folder";
 
     @Setting(description = "Service endpoints to be defined for the Super-User", key = SUPERUSER_SERVICES_PROPERTY, required = false, defaultValue = "[]")
     private String services;
@@ -52,6 +54,9 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
 
     @Setting(description = "Hashicorp Vault token, reused to seed this participant's own per-participant vault-config", key = VAULT_TOKEN_PROPERTY, required = false)
     private String vaultToken;
+
+    @Setting(description = "Hashicorp Vault folder, reused to seed this participant's own per-participant vault-config", key = VAULT_FOLDER_PROPERTY, required = false)
+    private String vaultFolder;
 
     @Inject
     private Monitor monitor;
@@ -143,13 +148,17 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
         if (vaultUrl == null || vaultToken == null) {
             return null;
         }
-        var config = Map.of(
+        Map<String, Object> config = new HashMap<>(Map.of(
                 "vaultUrl", vaultUrl,
                 "secretPath", "/v1/secret",
                 "healthCheckPath", "/v1/sys/health",
                 "ttl", 300,
                 "renewBuffer", 30
-        );
+        ));
+        // Without it the per-participant client ignores edc.vault.hashicorp.folder and writes at the KV root.
+        if (vaultFolder != null && !vaultFolder.isBlank()) {
+            config.put("folderPath", vaultFolder);
+        }
         var credentials = Map.of("token", vaultToken);
         var settings = Map.of("config", config, "credentials", credentials);
         return typeManager.writeValueAsString(settings);

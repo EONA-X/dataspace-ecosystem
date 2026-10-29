@@ -14,6 +14,7 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -44,6 +45,7 @@ public class SingleParticipantContextVaultSeedExtension implements ServiceExtens
     private static final int VAULT_CONFIG_TTL = 300;
     private static final String VAULT_CONFIG_RENEW_BUFFER_KEY = "renewBuffer";
     private static final int VAULT_CONFIG_RENEW_BUFFER = 30;
+    private static final String VAULT_CONFIG_FOLDER_PATH_KEY = "folderPath";
 
     @Setting(description = "Configures the participant id this runtime is operating on behalf of", key = "edc.participant.id", defaultValue = ANONYMOUS_PARTICIPANT)
     private String participantId;
@@ -56,6 +58,9 @@ public class SingleParticipantContextVaultSeedExtension implements ServiceExtens
 
     @Setting(description = "Hashicorp Vault token, reused to seed this runtime's own per-participant vault-config", key = "edc.vault.hashicorp.token", required = false)
     private String vaultToken;
+
+    @Setting(description = "Hashicorp Vault folder, reused to seed this runtime's own per-participant vault-config", key = "edc.vault.hashicorp.folder", required = false)
+    private String vaultFolder;
 
     @Inject
     private TypeManager typeManager;
@@ -96,13 +101,17 @@ public class SingleParticipantContextVaultSeedExtension implements ServiceExtens
         if (vaultUrl == null || vaultToken == null) {
             return Optional.empty();
         }
-        Map<String, Object> config = Map.of(
+        Map<String, Object> config = new HashMap<>(Map.of(
                 VAULT_CONFIG_URL_KEY, vaultUrl,
                 VAULT_CONFIG_SECRET_PATH_KEY, VAULT_CONFIG_SECRET_PATH,
                 VAULT_CONFIG_HEALTH_CHECK_PATH_KEY, VAULT_CONFIG_HEALTH_CHECK_PATH,
                 VAULT_CONFIG_TTL_KEY, VAULT_CONFIG_TTL,
                 VAULT_CONFIG_RENEW_BUFFER_KEY, VAULT_CONFIG_RENEW_BUFFER
-        );
+        ));
+        // Without it the per-participant client ignores edc.vault.hashicorp.folder and reads secrets at the KV root.
+        if (vaultFolder != null && !vaultFolder.isBlank()) {
+            config.put(VAULT_CONFIG_FOLDER_PATH_KEY, vaultFolder);
+        }
         Map<String, String> credentials = Map.of("token", vaultToken);
         Map<String, Object> settings = Map.of("config", config, "credentials", credentials);
         return Optional.of(typeManager.writeValueAsString(settings));
