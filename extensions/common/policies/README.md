@@ -138,7 +138,7 @@ They are bound only to the scope `eox.profile.declared` (`DeclaredTermsPolicyCon
 What validation enforces on `acceptedTerms` (a `Duty` or a `Permission`):
 
 - operator `odrl:eq` only;
-- an absolute IRI right operand. The `{"@id": "..."}` form is accepted, thanks to `policy-definition-iri-right-operand`, which turns it into a string before validation;
+- a plain-string right operand holding an `http(s)` IRI with an authority, or a `urn:` (`"https://example.org/terms/v1"`). Compact IRIs (`eox-policy:terms`) and other schemes (`ftp://`, `file://`, `data://`, `javascript://`) are rejected;
 - anything else is rejected with a 400. A `Prohibition` carrying the term gets a 400 too (no function is registered for that rule kind).
 
 The function's `evaluate` is a tripwire: if it is ever reached it reports `Declared term '...' is not evaluated` and returns `false`.
@@ -153,12 +153,14 @@ The function's `evaluate` is a tripwire: if it is ever reached it reports `Decla
       "odrl:constraint": [{
         "odrl:leftOperand": {"@id": "eox-policy:acceptedTerms"},
         "odrl:operator": {"@id": "odrl:eq"},
-        "odrl:rightOperand": {"@id": "https://example.org/terms/v1"}
+        "odrl:rightOperand": "https://example.org/terms/v1"
       }]
     }]
   }]
 }
 ```
+
+**Deprecated: `{"@id": "..."}` right operands.** `policy-definition-iri-right-operand` flattens `"odrl:rightOperand": {"@id": X}` to the string `X`, so policies written that way still pass validation. That form is deprecated and its support will be dropped: upstream EDC rejects it with a 400 since [eclipse-edc/Connector#6164](https://github.com/eclipse-edc/Connector/pull/6164) (a right operand is a literal, and an identifier is a plain string). Write the plain string. `{"@id"}` stays fine for `leftOperand`, `operator` and `action`.
 
 **Fail-open when everything is declared.** There is deliberately no guard: a policy whose permissions carry only declared terms evaluates as an empty policy, so it is open to every `FullMember`. `NonFullMemberDefaultDenyValidator` still applies at negotiation, transfer and discovery, and at catalog scope the offer is visible to all.
 
