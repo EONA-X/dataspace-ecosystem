@@ -1,0 +1,21 @@
+# SonarQube analysis (main branch only: Community Build analyzes a single branch).
+# Requires the SONAR_TOKEN (masked) and SONAR_HOST_URL CI/CD variables.
+# Coverage comes from test:unit (JaCoCo XML reports, enabled with -Pcoverage).
+sonarqube:
+  extends: .gradle
+  stage: test
+  needs:
+    - job: build:compile
+    - job: test:unit
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"
+  variables:
+    GIT_DEPTH: "0"   # full history, needed for blame and new-code detection
+    CACHE_POLICY: "pull"
+  script:
+    - >
+      ./gradlew sonar --build-cache
+      -Dsonar.host.url="$SONAR_HOST_URL"
+      -Dsonar.gradle.skipCompile=true
+  allow_failure: true   # remove once the quality gate is trusted

@@ -10,6 +10,16 @@ plugins {
     id("com.github.johnrengelman.shadow") version "8.1.1"
     alias(libs.plugins.edc.build)
     checkstyle
+    id("org.sonarqube") version "7.5.0.8588"
+}
+
+sonar {
+    properties {
+        property("sonar.projectKey", "eona-x_data-space_dataspace-ecosystem_e1550241-e2b8-401e-9109-6cc113325968")
+        property("sonar.projectName", "dataspace-ecosystem")
+        property("sonar.qualitygate.wait", true)
+        property("sonar.exclusions", "externalLibs/**,docs/**,site/**,**/build/**")
+    }
 }
 
 afterEvaluate {
@@ -262,6 +272,27 @@ subprojects {
             }
 
 
+        }
+    }
+}
+
+// Code coverage for SonarQube. Only active with -Pcoverage (used by test:unit in CI), so
+// integration, e2e and local builds are unaffected.
+subprojects {
+    apply(plugin = "jacoco")
+
+    plugins.withType<JavaPlugin> {
+        val coverage = project.hasProperty("coverage")
+
+        tasks.named<Test>("test") {
+            extensions.configure<JacocoTaskExtension> { isEnabled = coverage }
+            if (coverage) finalizedBy("jacocoTestReport")
+        }
+        tasks.withType<JacocoReport>().configureEach {
+            reports {
+                xml.required.set(true)
+                html.required.set(false)
+            }
         }
     }
 }

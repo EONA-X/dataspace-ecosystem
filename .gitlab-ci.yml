@@ -24,6 +24,7 @@ include:
   - local: '/.gitlab/ci/templates.yml'
   - local: '/.gitlab/ci/build.yml'
   - local: '/.gitlab/ci/test.yml'
+  - local: '/.gitlab/ci/sonar.yml'
   - local: '/.gitlab/ci/deploy.yml'
     inputs:
       deploy_environment: $[[ inputs.deploy_environment ]]
