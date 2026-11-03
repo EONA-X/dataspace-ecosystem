@@ -19,6 +19,12 @@ tasks.test {
             systemProperty(key.toString(), value.toString())
         }
     }
+    // cluster.hostsFile (CI only): a plain hosts(5)-format file resolving cluster.hostname to its
+    // IP without the JVM having to hit the network's own DNS -- the CI runner has no local
+    // override for nip.io's public resolution, unlike the in-cluster CoreDNS override that exists
+    // for the same reason (see bootstrap-k3s-v3.sh). jdk.net.hosts.file is the JDK's own hook for
+    // this, read once at InetAddress's static init.
+    System.getProperty("cluster.hostsFile")?.let { systemProperty("jdk.net.hosts.file", it) }
 }
 
 dependencies {

@@ -15,7 +15,6 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates;
 import org.eclipse.edc.connector.dataplane.spi.response.TransferErrorResponse;
-import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.junit.annotations.EndToEndTest;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -120,39 +119,10 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
 
     private static String kafkacatPod = null;
 
-    private static final int CREDENTIAL_REQUEST_MAX_ATTEMPTS = 5;
-
     // #1064: The Data Appeal Company's terms v1.1 (spike), published verbatim with its own @context (stable namespace)
     private static final String TDAC_TERMS_POLICY_RESOURCE = "/policies/tdac-api-terms-1.1.json";
     private static final String TDAC_TERMS_POLICY_ID = "tdac-api-terms-1.1";
     private static final String TDAC_TERMS_IRI = "https://datappeal.io/terms:tdac-api-1.1";
-
-    private static final int VC_STATUS_ISSUED = VcStatus.ISSUED.code();
-
-    public static void initializeParticipant(AbstractEntity participant) {
-        AUTHORITY.createParticipant(participant.name(), participant.did());
-        requestAndWaitForCredential(participant, MEMBERSHIP_CREDENTIAL_TYPE, "membership-credential-def-1");
-        requestAndWaitForCredential(participant, DOMAIN_CREDENTIAL_TYPE, "domain-credential-def-1");
-    }
-
-    private static boolean hasIssuedCredential(AbstractEntity participant, String credentialType) {
-        try {
-            return participant.getCredentials(OBJECT_MAPPER, credentialType).stream()
-                    .anyMatch(vc -> vc.getInt("state") == VC_STATUS_ISSUED);
-        } catch (Exception | AssertionError e) {
-            return false;
-        }
-    }
-
-    private static void requestAndWaitForCredential(AbstractEntity participant, String credentialType, String credentialDefinitionId) {
-        if (hasIssuedCredential(participant, credentialType)) {
-            return;
-        }
-        participant.withRetry(CREDENTIAL_REQUEST_MAX_ATTEMPTS, () -> {
-            participant.requestCredential(AUTHORITY.did(), credentialType, credentialDefinitionId);
-            waitForCredentialType(participant, credentialType);
-        });
-    }
 
     @BeforeAll
     static void beforeAll() {
@@ -172,7 +142,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
         AUTHORITY.defineMembershipCredential();
         AUTHORITY.defineDomainCredential();
 
-        List.of(PROVIDER, CONSUMER, AUTHORITY).forEach(LocalEndToEndTests::initializeParticipant);
+        List.of(PROVIDER, CONSUMER, AUTHORITY).forEach(participant -> initializeParticipant(AUTHORITY, participant));
         seedData();
 
         Key key = Keys.hmacShaKeyFor(SECRET.getBytes());

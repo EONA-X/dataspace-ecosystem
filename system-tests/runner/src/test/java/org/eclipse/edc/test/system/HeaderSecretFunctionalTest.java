@@ -6,20 +6,25 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * Ad hoc functional coverage for ticket #385 (HeaderSecretParamsDecorator), exercised against the
- * already-onboarded live local dataspace. Mirrors the scenarios covered by
- * HeaderSecretParamsDecoratorTest (unit, mocked Vault) but through a real transfer against the real
- * Vault and the real running data-plane, via the /headers echo endpoint on provider-backend.
+ * Ad hoc functional coverage for ticket #385 (HeaderSecretParamsDecorator). Mirrors the scenarios
+ * covered by HeaderSecretParamsDecoratorTest (unit, mocked Vault) but through a real transfer
+ * against the real Vault and the real running data-plane, via the /headers echo endpoint on
+ * provider-backend. Self-onboards PROVIDER/CONSUMER in its own @BeforeAll (see
+ * AbstractEndToEndTests.initializeParticipant()) rather than assuming a dataspace pre-bootstrapped
+ * by a human running init-dataspace-playground.sh — this class is an independent JUnit class with
+ * its own lifecycle, so it can't rely on another test class's @BeforeAll having run first.
  */
 @EndToEndTest
 class HeaderSecretFunctionalTest extends AbstractEndToEndTests {
 
+    private static final LocalAuthority AUTHORITY = new LocalAuthority();
     private static final LocalProvider PROVIDER = new LocalProvider();
     private static final LocalConsumer CONSUMER = new LocalConsumer();
 
@@ -41,6 +46,10 @@ class HeaderSecretFunctionalTest extends AbstractEndToEndTests {
         // needs its own replay-safety check rather than relying on the other class having run
         // (and cleaned up) first. See AbstractEndToEndTests.resetParticipant().
         resetParticipant("provider");
+
+        AUTHORITY.defineMembershipCredential();
+        AUTHORITY.defineDomainCredential();
+        List.of(PROVIDER, CONSUMER).forEach(participant -> initializeParticipant(AUTHORITY, participant));
 
         PROVIDER.createSecret(SECRET_A, VALUE_A);
         PROVIDER.createSecret(SECRET_B, VALUE_B);

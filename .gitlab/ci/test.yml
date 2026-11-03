@@ -118,6 +118,11 @@ test:e2e:
     # Sourced, not executed -- ssh-agent env vars must stay in this shell (see script header).
     - . scripts/ssh-setup.sh
     - . scripts/playground-k8s-sanity-check.sh scripts/e2e-module-pairs.txt
+    # The runner's own DNS resolution of nip.io is an unreliable external dependency (recurring
+    # UnknownHostException, same root cause already worked around cluster-side in
+    # bootstrap-k3s-v3.sh's CoreDNS override) -- give the test JVM the answer directly instead of
+    # resolving it over the network.
+    - echo "${E2E_VM_IP} ${E2E_CLUSTER_HOSTNAME}" > "${CI_PROJECT_DIR}/e2e-dns-hosts.txt"
   script:
     # Kafka tests omitted: needed ServiceAccount doesn't exist until VM onboarding.
     # -DrunAllTests=true required, else edc-build silently drops all tests (false green).
@@ -125,6 +130,7 @@ test:e2e:
       ./gradlew :system-tests:runner:test
       -DrunAllTests=true
       -Dcluster.hostname="$E2E_CLUSTER_HOSTNAME"
+      -Dcluster.hostsFile="${CI_PROJECT_DIR}/e2e-dns-hosts.txt"
       -Ddeveloper.namespace="$E2E_DEVELOPER_NAMESPACE"
       -Dssh.user=ubuntu
   artifacts:

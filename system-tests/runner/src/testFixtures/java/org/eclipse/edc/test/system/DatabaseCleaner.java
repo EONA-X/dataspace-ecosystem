@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -34,6 +35,13 @@ public class DatabaseCleaner {
     private static final String PURGE_DEAD_CREDENTIAL_REQUESTS_SQL =
             "DELETE FROM edc_holder_credentialrequest WHERE state IN (100, 500);";
     /**
+     * Same accumulation pattern as edc_holder_credentialrequest above, one row per credential offer
+     * ever received: removes only the terminal states (PROCESSED=300, REJECTED=400 — see
+     * CredentialOfferStatus), never RECEIVED/PROCESSING (still in flight).
+     */
+    private static final String PURGE_PROCESSED_CREDENTIAL_OFFERS_SQL =
+            "DELETE FROM edc_credential_offers WHERE state IN (300, 400);";
+    /**
      * Mirrors purge_stale_leases() in init-dataspace-playground.sh: only leases whose duration has
      * actually elapsed, never a blanket TRUNCATE.
      */
@@ -51,24 +59,33 @@ public class DatabaseCleaner {
      */
     private static final String PURGE_JTI_VALIDATION_SQL = "TRUNCATE TABLE edc_jti_validation CASCADE;";
     /**
-     * Deletes DomainCredential rows from credential_resource: one accumulates per requestCredential() call and
-     * is never revisited, so past ~50 rows for a participant, EDC's CredentialQueryResolverImpl (QuerySpec
-     * default limit=50, no ordering) can drop the MembershipCredential a policy needs out of the page it
-     * returns (dse!144). Scoped to usage='Holder' (CredentialUsage enum name, stored verbatim — never
-     * 'StatusList'/'IssuanceTracking') and to DomainCredential specifically.
-     * Keeps the single most recent ISSUED (vc_state=500) row instead of deleting all of them: every
-     * catalog/negotiation/transfer scope unconditionally requires DomainCredential:read, so zero presentable
-     * rows fails every subsequent VP presentation. Anchored on vc_state, not just recency, because a
+     * Deletes stale MembershipCredential/DomainCredential rows from credential_resource: one accumulates per
+     * requestCredential() call and is never revisited, so past ~50 rows for a participant, EDC's
+     * CredentialQueryResolverImpl (QuerySpec default limit=50, no ordering) can drop the credential a policy
+     * needs out of the page it returns (dse!144). Originally scoped to DomainCredential only, but
+     * initializeParticipant() requests both types every run, so MembershipCredential accumulates the same way —
+     * partitioned by credential type so both are kept independently. Scoped to usage='Holder' (CredentialUsage
+     * enum name, stored verbatim — never 'StatusList'/'IssuanceTracking').
+     * Keeps the single most recent ISSUED (vc_state=500) row per type instead of deleting all of them: every
+     * catalog/negotiation/transfer scope unconditionally requires both credentials, so zero presentable rows for
+     * either fails every subsequent VP presentation. Anchored on vc_state, not just recency, because a
      * newly-inserted renewal row can sit in a non-terminal state (REQUESTING/REQUESTED/ISSUING) before becoming
      * presentable — picking it over an already-valid ISSUED row would strand the participant with nothing
-     * presentable until the renewal lands.
+     * presentable until the renewal lands. Ranks with a single scan (ROW_NUMBER() window) instead of
+     * re-evaluating the same filter in a correlated subquery.
      */
+    private static final String RANKED_CREDENTIAL_RESOURCES_SQL =
+            "SELECT id, ROW_NUMBER() OVER (PARTITION BY verifiable_credential->'type' " +
+                    "ORDER BY create_timestamp DESC) AS rn " +
+                    "FROM credential_resource WHERE usage = 'Holder' AND vc_state = 500 " +
+                    "AND ((verifiable_credential->'type')::jsonb ? 'DomainCredential' " +
+                    "OR (verifiable_credential->'type')::jsonb ? 'MembershipCredential')";
+
+    private static final String STALE_CREDENTIAL_RESOURCE_IDS_SQL =
+            "SELECT id FROM (" + RANKED_CREDENTIAL_RESOURCES_SQL + ") ranked WHERE rn > 1";
+
     private static final String PURGE_DOMAIN_CREDENTIAL_RESOURCES_SQL =
-            "DELETE FROM credential_resource WHERE usage = 'Holder' " +
-                    "AND (verifiable_credential->'type')::jsonb ? 'DomainCredential' AND vc_state = 500 " +
-                    "AND id <> (SELECT id FROM credential_resource WHERE usage = 'Holder' " +
-                    "AND (verifiable_credential->'type')::jsonb ? 'DomainCredential' AND vc_state = 500 " +
-                    "ORDER BY create_timestamp DESC LIMIT 1);";
+            "DELETE FROM credential_resource WHERE id IN (" + STALE_CREDENTIAL_RESOURCE_IDS_SQL + ");";
 
     private static final String CONTROL_PATH = "/tmp/dse-e2e-ssh-" + ProcessHandle.current().pid() + ".sock";
 
@@ -88,6 +105,20 @@ public class DatabaseCleaner {
                 .collect(Collectors.joining(" UNION ALL "));
         var sql = "SELECT COALESCE(SUM(n), 0) FROM (" + unionCount + ") x;";
         return "0".equals(psql(participant, sql).trim());
+    }
+
+    /**
+     * Real tables that exist in the participant's schema right now, read from Postgres's own
+     * catalog (pg_tables) rather than any hand-maintained Java list. Ground truth for the
+     * table-drift check in AbstractEndToEndTests.checkNoUnknownTables() — catches a table a new
+     * feature added that nobody has classified yet (see eona-x/backlog#1077).
+     */
+    public static List<String> listTables(String participant) {
+        var output = psql(participant, "SELECT tablename FROM pg_tables WHERE schemaname = 'public';");
+        if (output.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(output.split("\n")).map(String::trim).filter(s -> !s.isEmpty()).toList();
     }
 
     /**
@@ -111,8 +142,8 @@ public class DatabaseCleaner {
      * -1/--single-transaction, psql still autocommits each `;`-separated statement independently.
      */
     public static void purgeStaleEntries(String participant) {
-        psql(participant, PURGE_DEAD_CREDENTIAL_REQUESTS_SQL + PURGE_EXPIRED_LEASES_SQL + PURGE_JTI_VALIDATION_SQL +
-                PURGE_DOMAIN_CREDENTIAL_RESOURCES_SQL);
+        psql(participant, PURGE_DEAD_CREDENTIAL_REQUESTS_SQL + PURGE_PROCESSED_CREDENTIAL_OFFERS_SQL +
+                PURGE_EXPIRED_LEASES_SQL + PURGE_JTI_VALIDATION_SQL + PURGE_DOMAIN_CREDENTIAL_RESOURCES_SQL);
     }
 
     private static void validate(List<String> tables) {
