@@ -1,5 +1,5 @@
+import com.bmuschko.gradle.docker.tasks.image.DockerBuildImage
 import com.bmuschko.gradle.docker.tasks.image.DockerPushImage
-import org.gradle.kotlin.dsl.create
 
 /*
  *  Copyright (c) 2024 Eclipse Dataspace Connector Project
@@ -17,8 +17,6 @@ import org.gradle.kotlin.dsl.create
 plugins {
     id("com.bmuschko.docker-remote-api") version "9.3.4"
 }
-
-import com.bmuschko.gradle.docker.tasks.image.DockerBuildImage
 
 val dockerRegistry = project.findProperty("docker.registry")?.toString() ?: ""
 val dockerImageName = project.findProperty("docker.image.name")?.toString() ?: "kafka-proxy-oidc-auth"
@@ -182,13 +180,13 @@ val dockerTask = tasks.register("dockerize", DockerBuildImage::class) {
 }
 
 
-val dockerPushTask: DockerPushImage = tasks.create("dockerPush", DockerPushImage::class) {
+val dockerPushTask = tasks.register("dockerPush", DockerPushImage::class) {
     group = "distribution"
     description = "Push Docker image to registry"
     images.addAll(dockerImageTags.map { "${dockerRegistry}/${dockerImageName}:${it}" })
+    // Ensure push happens after build
+    dependsOn(dockerTask)
 }
-// Ensure push happens after build
-dockerPushTask.dependsOn(dockerTask)
 
 // Aggregate task for complete build
 tasks.register("buildAll") {
