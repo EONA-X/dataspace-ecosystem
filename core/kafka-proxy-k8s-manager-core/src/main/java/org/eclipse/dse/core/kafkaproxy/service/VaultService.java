@@ -453,35 +453,6 @@ public class VaultService {
     }
     
     /**
-     * Check if a secret is tagged as deployed
-     */
-    public boolean isSecretTaggedAsDeployed(String edrKey) {
-        try {
-            // For now, return false - implementation depends on vault metadata setup
-            LOGGER.fine(format("Checking deployment tag for %s", edrKey));
-            return false;
-            
-        } catch (Exception e) {
-            LOGGER.warning(format("Failed to check deployment tag for %s: %s", edrKey, e.getMessage()));
-            return false;
-        }
-    }
-    
-    /**
-     * Remove deployment tag from a secret
-     */
-    public boolean untagSecret(String edrKey) {
-        try {
-            LOGGER.info(format("Untagging secret %s (removing deployment tags)", edrKey));
-            return true;
-            
-        } catch (Exception e) {
-            LOGGER.severe(format("Failed to untag secret %s: %s", edrKey, e.getMessage()));
-            return false;
-        }
-    }
-    
-    /**
      * Gets the creation timestamp of an EDR from vault metadata.
      * Returns 0 if timestamp cannot be retrieved.
      */
