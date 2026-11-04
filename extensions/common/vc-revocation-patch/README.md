@@ -34,4 +34,5 @@ No tests.
 ## References
 
 - Domain README: [common](../README.md), section "Operations".
-- Whether bypassing revocation is intended in every environment: `TODO: confirm`.
+- The patch has no per-environment switch: every environment running an image built from these bases skips
+  revocation checks.

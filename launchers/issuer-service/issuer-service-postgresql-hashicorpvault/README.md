@@ -57,8 +57,8 @@ default are marked. Repository defaults and deployed values (Helm, compose) are 
 | `WEB_HTTP_ISSUERADMIN_PATH` | `/api/issueradmin` | Issuer admin API (attestation endpoints); upstream default `/api/issuer` (path) | `Dockerfile`; `issuer-admin-api-configuration`: `IssuerAdminApiConfigurationExtension` |
 | `WEB_HTTP_ISSUANCE_PORT` | `8282` | DCP issuance API; upstream default `13132` (port) | `Dockerfile`; `dcp-issuer-api`: `IssuerApiExtension` |
 | `WEB_HTTP_ISSUANCE_PATH` | `/api/issuance` | DCP issuance API; upstream default `/api/issuance` (path) | `Dockerfile`; `dcp-issuer-api`: `IssuerApiExtension` |
-| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Context `attestation` (port); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `Dockerfile` |
-| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Context `attestation` (path); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Context `attestation` (port); no effect: no module registers a context named `attestation` and EDC opens only registered contexts (`JettyExtension` registers only `default`); the attestation endpoints are on `issueradmin` | `Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Context `attestation` (path); no effect: no module registers a context named `attestation` and EDC opens only registered contexts (`JettyExtension` registers only `default`); the attestation endpoints are on `issueradmin` | `Dockerfile` |
 | `WEB_HTTP_STS_PORT` | `8484` | Secure token service; upstream default `9292` (port) | `Dockerfile`; `sts-api`: `StsApiConfigurationExtension` |
 | `WEB_HTTP_STS_PATH` | `/api/sts` | Secure token service; upstream default `/api/sts` (path) | `Dockerfile`; `sts-api`: `StsApiConfigurationExtension` |
 | `WEB_HTTP_STATUSLIST_PORT` | `9999` | Status list. (port) | `Dockerfile` |

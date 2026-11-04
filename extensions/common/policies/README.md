@@ -290,7 +290,7 @@ No `@Setting` in this module.
 
 ## Functional / Live Testing
 
-Unit tests prove the constraint logic in isolation (in-memory `ParticipantAgent`/`VerifiableCredential` fixtures, no real DCP presentation, no real DB-backed claim). They don't prove that a claim genuinely arrives in the shape the fix assumes once it has gone through real Postgres storage, real VC issuance, and a real DCP presentation exchange. That gap was closed against the `david2107` Lourmel playground.
+Unit tests prove the constraint logic in isolation (in-memory `ParticipantAgent`/`VerifiableCredential` fixtures, no real DCP presentation, no real DB-backed claim). They don't prove that a claim genuinely arrives in the shape the fix assumes once it has gone through real Postgres storage, real VC issuance, and a real DCP presentation exchange. That gap was closed against the `david2107` Local Playground.
 
 ### Reasoning
 

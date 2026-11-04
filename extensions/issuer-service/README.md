@@ -62,7 +62,11 @@ Flyway script `V20260801.5__complete_0_14_0_baseline_legacy_tables.sql` in `issu
 - `FilteredCredentialStoreExtension` provides a `FilteringCredentialStore` (`isDefault = false`) wrapping the
   `CredentialStore`. Its `create` returns success without persisting when the credential `rawVc` is null or empty
   (`extensions/issuer-service/membership-attestation-api/src/main/java/org/eclipse/edc/issuerservice/FilteringCredentialStore.java`).
-  Whether it is the active `CredentialStore` at runtime: `TODO: confirm`.
+  It is the active `CredentialStore` at runtime. It and upstream `SqlCredentialStoreExtension` are both non-default
+  providers. Because it injects `CredentialStore`, EDC boots it after the SQL extension, so it receives the SQL store as
+  its delegate and its `registerService` call replaces it. Every extension that injects `CredentialStore` depends on
+  both providers and boots after them, so it gets the filtering store (upstream `DependencyGraph`, `ServiceProvider`,
+  `ExtensionLifecycleManager` in `core/common/boot`).
 - `IssuerServiceCoreExtension` and `DomainIssuerServiceCoreExtension` both declare the extension name
   "Issuer Service Core". The duplicate is harmless to document but may confuse logs; it is not changed here.
 
@@ -80,16 +84,16 @@ Flyway script `V20260801.5__complete_0_14_0_baseline_legacy_tables.sql` in `issu
 | `WEB_HTTP_ISSUERADMIN_PATH` | `/api/issueradmin` | Issuer admin API (attestation endpoints) (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_ISSUANCE_PORT` | `8282` | Issuance API (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_ISSUANCE_PATH` | `/api/issuance` | Issuance API (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
-| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Context `attestation` (port); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
-| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Context `attestation` (path); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Context `attestation` (port); no effect: no module registers a context named `attestation` and EDC opens only registered contexts (`JettyExtension` registers only `default`); the attestation endpoints are on `issueradmin` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Context `attestation` (path); no effect: no module registers a context named `attestation` and EDC opens only registered contexts (`JettyExtension` registers only `default`); the attestation endpoints are on `issueradmin` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STS_PORT` | `8484` | Secure token service (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STS_PATH` | `/api/sts` | Secure token service (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STATUSLIST_PORT` | `9999` | Status list (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STATUSLIST_PATH` | `/api/statuslist` | Status list (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 
-Not found in this repository (launchers carry no `application.properties`): the values deployed through Helm or
-compose, and the names of the datasources used by the attestation definitions (`membership`, `domain`):
-`TODO: confirm`.
+Launchers carry no `application.properties`; deployed values are set at deployment. The attestation definitions
+use datasources named `membership` and `domain`, so the deployment must configure `edc.datasource.membership.*` and
+`edc.datasource.domain.*` (resolved by name by upstream `DatabaseAttestationSource`).
 
 ## Main flows
 
@@ -99,14 +103,19 @@ compose, and the names of the datasources used by the attestation definitions (`
    `MembershipAttestation` row (`membership_attestation` with the SQL store, memory otherwise).
 2. A holder requests a credential from the issuance API.
 3. The upstream issuer engine reads the row through an attestation definition and signs a `MembershipCredential`.
-   The definitions and the engine live in upstream EDC IdentityHub, not in this repository: `TODO: confirm`.
+   The engine and the attestation source live in upstream EDC IdentityHub, not in this repository: attestation type
+   `database` (`issuerservice-database-attestations`, `DatabaseAttestationSource`, added by
+   `launchers/issuer-service/issuer-service-base/build.gradle.kts` as `libs.edc.issuerservice.db.attestations`). It
+   runs `SELECT * FROM <tableName> WHERE <idColumn> = ?` with the holder's participant context id (`idColumn` defaults
+   to `holder_id`). The attestation and credential definitions are data, created through the issuer admin API at
+   deployment (the system tests create them in `AbstractAuthority`), not code.
 
 ### Domain attestation to credential issuance
 
 1. An operator calls `POST .../attestation-domain`. The controller rejects the request unless `domain` equals
    `authorized.domain.issuance`, then stores a `DomainAttestation` row (`domain_attestation`).
-2. A holder requests a credential; the upstream engine reads the row and signs a `DomainCredential`
-   (`TODO: confirm`, same as above).
+2. A holder requests a credential; the upstream engine reads the row through the same `database` attestation type
+   (table `domain_attestation`) and signs a `DomainCredential`.
 
 The REST call never signs a credential. Claim mappings, definitions and the combined flow:
 [docs/credentials/flows/attestation-issuance.md](../../docs/credentials/flows/attestation-issuance.md). Both flows

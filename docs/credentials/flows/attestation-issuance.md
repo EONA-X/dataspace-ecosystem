@@ -90,8 +90,8 @@ CREATE TABLE IF NOT EXISTS domain_attestation
 
 The issuance engine links a table to a credential type through two upstream issuer-service objects. The values
 below are the ones the system tests provision in
-`system-tests/runner/src/testFixtures/java/org/eclipse/edc/test/system/AbstractAuthority.java`. Values used in real
-deployments: `TODO: confirm`.
+`system-tests/runner/src/testFixtures/java/org/eclipse/edc/test/system/AbstractAuthority.java`. The definitions
+are data, not code: a deployment creates its own through the issuer admin API (see the end of this section).
 
 | | Membership | Domain |
 |---|---|---|
@@ -113,9 +113,10 @@ Claim mappings (column to claim):
 | Membership | `membership_start_date` | `credentialSubject.membership.since` |
 | Domain | `domain` | `credentialSubject.domain` |
 
-The system tests do not map `groups`. Policies that read `MembershipCredential.groups` (see
-[extensions/common/policies/README.md](../../../extensions/common/policies/README.md)) need a mapping for it in the
-deployed credential definition: `TODO: confirm`.
+The system tests do not map `groups`, so the `MembershipCredential`s they issue carry no `groups` claim. A policy that reads `MembershipCredential.groups` (see
+[extensions/common/policies/README.md](../../../extensions/common/policies/README.md)) cannot match until the
+credential definition gets the mapping `{"input": "groups", "output": "credentialSubject.groups", "required": false}`:
+see "Data Migration for Pre-Existing Deployments" in the policies README for the `PUT` that adds it.
 
 Both definitions are created through the issuer admin API under `/v1alpha/participants/{base64 DID}/attestations`
 and `/v1alpha/participants/{base64 DID}/credentialdefinitions` (same file).

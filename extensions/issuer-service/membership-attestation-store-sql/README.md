@@ -32,8 +32,9 @@ diagram: [`docs/er.puml`](docs/er.puml), [`docs/er.png`](docs/er.png).
 
 ## Tests
 
-`PostgresMembershipAttestationStoreTest`, extends `MembershipAttestationStoreTestBase`. It needs a PostgreSQL instance;
-setup details: `TODO: confirm`. Run: `./gradlew :extensions:issuer-service:membership-attestation-store-sql:test`.
+`PostgresMembershipAttestationStoreTest` (`@ComponentTest`, `PostgresqlStoreSetupExtension`), extends
+`MembershipAttestationStoreTestBase`. `PostgresqlStoreSetupExtension` (EDC Connector `sql-test-fixtures`) starts a
+Testcontainers `postgres:17.3` container, so Docker must be running; no external PostgreSQL is needed. Run: `./gradlew :extensions:issuer-service:membership-attestation-store-sql:test`.
 
 ## References
 

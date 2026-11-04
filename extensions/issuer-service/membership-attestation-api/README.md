@@ -24,8 +24,10 @@ Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/a
 Dependency versions: `build.gradle.kts` pins four EDC artifacts at `0.13.0` by literal coordinate
 (`org.eclipse.edc:identity-hub-credentials-store-sql`, `org.eclipse.edc:sql-lib`,
 `org.eclipse.edc:issuerservice-issuance-spi`, `org.eclipse.edc:issuance-process-store-sql`), while every other EDC
-dependency comes from the version catalog at `0.15.0` (`gradle/libs.versions.toml`). Which version wins on a
-launcher classpath depends on Gradle conflict resolution: `TODO: confirm`.
+dependency comes from the version catalog at `0.15.0` (`gradle/libs.versions.toml`). On the launcher runtime
+classpath, Gradle conflict resolution (highest version) upgrades all four to `0.15.0`
+(`./gradlew :launchers:issuer-service:issuer-service-postgresql-hashicorpvault:dependencies --configuration
+runtimeClasspath` shows `0.13.0 -> 0.15.0`), so the `0.13.0` pins have no effect at runtime.
 
 | Operation | Result |
 |-----------|--------|
@@ -44,7 +46,8 @@ No `@Setting` in this module.
 - `groups` defaults to an empty list when absent.
 - `participantContextId` is accepted in the path and not used.
 - `FilteringCredentialStore.create` returns success without persisting when `rawVc` is null or empty; every other
-  operation delegates. Whether it is the active `CredentialStore` at runtime: `TODO: confirm`.
+  operation delegates. It is the active `CredentialStore` at runtime: see
+  [the issuer-service domain README](../README.md), section "Other points".
 
 ## Tests
 

@@ -161,7 +161,7 @@ Run just this module's checks:
 
 ## Functional / Live Testing
 
-Beyond the Testcontainers integration test, the extension was validated end to end on a Lourmel playground (real K3s dataspace: provider + consumer connectors, identity-hub, real Vault, real data-plane) against an actual external SFTP server, mirroring how a participant such as ADP would be set up:
+Beyond the Testcontainers integration test, the extension was validated end to end on a Local Playground (real K3s dataspace: provider + consumer connectors, identity-hub, real Vault, real data-plane) against an actual external SFTP server, mirroring how a participant such as ADP would be set up:
 
 1. Vault secrets created for the SFTP password and the server's host-key fingerprint.
 2. An `Sftp` asset created pointing at a real file (`eonax.png`) on the external SFTP server.

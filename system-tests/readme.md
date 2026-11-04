@@ -1,6 +1,6 @@
 # Dataspace Ecosystem - System Tests
 
-End-to-end tests (`EndToEndTest` tag) against a real dataspace deployment — Lourmel playground VM by default. They are **replayable**: a run cleans up after itself, so the suite can be rerun against the same VM without destroying and redeploying it.
+End-to-end tests (`EndToEndTest` tag) against a real dataspace deployment — Local Playground VM by default. They are **replayable**: a run cleans up after itself, so the suite can be rerun against the same VM without destroying and redeploying it.
 
 Two Gradle modules:
 
@@ -10,10 +10,7 @@ Two Gradle modules:
 
 ## 0. Prerequisites
 
-The `infrastructure/scripts/lourmel/...` paths below are not in this repository (TODO: confirm which repository holds
-them).
-
-- VPN WireGuard access to the Lourmel playground (`infrastructure/scripts/lourmel/VPN-WIREGUARD.md`).
+- VPN WireGuard access to the Local Playground (`infrastructure/scripts/lourmel/VPN-WIREGUARD.md`).
 - SSH access to the target VM (`ubuntu@<vm-ip>`) — the DB reset between runs goes through SSH + `kubectl exec` on the VM itself, not a local port-forward.
 - The VM already bootstrapped and onboarded at least once via `infrastructure/scripts/lourmel/init-dataspace-playground.sh` — creates the `authority`/`provider`/`consumer` holders and membership credentials, and seeds the `participant_id` billing registry that `ReportTest` needs (see "Known limitations" below).
 - The telemetry stack up and running: `bash infrastructure/scripts/lourmel/telemetry-toggle.sh up --developer <your-dev-name> --yes` (SSH'd onto the VM). This stack (Kafka, MinIO, `telemetry-storage`/`telemetry-csv-manager`) is deliberately scaled to 0 between telemetry test sessions to save VM resources — if it's down, `ReportTest` fails with connection-refused rather than the `400`/`403` cases documented below. Safe to run even if it's already up (idempotent no-op).
@@ -66,7 +63,7 @@ If the DB ever ends up in a state this doesn't cover (e.g. a schema-level issue,
 
 ## 4. Known limitations
 
-- **Kafka stream test (`transfer_kafka_stream()`) is currently `@Disabled`.** It targets the real dse Kafka proxy (`kafka-proxy-k8s-manager-core`, dynamically provisioned per transfer on `proxy-provider:30001`, `SASL_SSL`/`PLAIN`, TLS), which isn't deployed on Lourmel playgrounds — tracked separately in #788. Re-enable once that proxy is wired up there. `transfer_kafka_stream_oauth()`, despite its name, never actually calls Kafka nor `kubectl`: it negotiates, starts and finishes a transfer, and passes without any kubectl setup.
+- **Kafka stream test (`transfer_kafka_stream()`) is currently `@Disabled`.** It targets the real dse Kafka proxy (`kafka-proxy-k8s-manager-core`, dynamically provisioned per transfer on `proxy-provider:30001`, `SASL_SSL`/`PLAIN`, TLS), which isn't deployed on Local Playgrounds — tracked separately in #788. Re-enable once that proxy is wired up there. `transfer_kafka_stream_oauth()`, despite its name, never actually calls Kafka nor `kubectl`: it negotiates, starts and finishes a transfer, and passes without any kubectl setup.
 - **`createAsset` (and other provisioning calls) occasionally stall for several minutes before the response comes back.** Root cause not identified — confirmed not to be Jetty thread-pool exhaustion, cause otherwise unknown, intermittent. Retries now actually absorb this: two suite-side bugs used to defeat them (`withRetry()` wasn't catching the checked `SocketTimeoutException` this stall surfaces as, nor RestAssured's `AssertionError` on a bad status code; and a retry landing after a stall that had actually completed server-side used to hit a `409` and fail hard instead of being treated as success). A stall by itself is no longer expected to fail the run, just to add retry time.
 - **`TransferTest` negotiation occasionally stalls in `REQUESTED`/`REQUESTING`/`VERIFIED` instead of reaching `FINALIZED` within the timeout.** Two confirmed upstream EDC bugs (not `dse` code, no fix in this suite's scope): a DCP token-validation timeout (STS/VP resolution) on an inbound DSP message, and a lease race condition on `ContractNegotiation` rows (`SqlContractNegotiationStore`). Intermittent, moves between different tests on each run rather than always hitting the same one; just retry. See ticket #684 for details on the root-cause analysis.
 - **`ReportTest` needs `participant_id` seeded** (prerequisites above) — without it, `POST /telemetry-events` fails with a `400` (foreign key violation), not a clear "you forgot a setup step" error.

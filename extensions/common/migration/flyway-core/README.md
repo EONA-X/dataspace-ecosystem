@@ -186,10 +186,9 @@ bounds the boot is therefore the probe configuration, not the migration itself.
 
 Without a startup probe, the budget is the liveness probe's: with the chart defaults
 (`initialDelaySeconds: 5`, `periodSeconds: 10`, `failureThreshold: 6`) that is **65 seconds** from
-container start — JVM startup, extension boot, lock wait and migrations included. `dataspace-charts`
-adds a startup probe to the control-plane and data-plane charts for that reason, which suspends
-liveness and readiness and raises the budget to **5 minutes**. The other charts need the same
-treatment when their migration sets land.
+container start — JVM startup, extension boot, lock wait and migrations included. A startup probe
+suspends liveness and readiness until it succeeds and raises that budget (for example to **5 minutes**):
+give one to every runtime that carries a migration set.
 
 The lock wait is the part that grows: runtimes sharing a database serialise on the Flyway advisory
 lock, so the last one to boot waits for all the others. On UAT five runtimes write to

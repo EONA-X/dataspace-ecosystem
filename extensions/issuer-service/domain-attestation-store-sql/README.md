@@ -34,7 +34,8 @@ Table `domain_attestation`: `id` (PK, default `gen_random_uuid()`), `holder_id`,
 ## Tests
 
 `PostgresSqlDomainAttestationStoreTest` (`@ComponentTest`, `PostgresqlStoreSetupExtension`, extends
-`DomainAttestationStoreTestBase`). It needs a PostgreSQL instance; setup details: `TODO: confirm`. Run:
+`DomainAttestationStoreTestBase`). `PostgresqlStoreSetupExtension` (EDC Connector `sql-test-fixtures`) starts a Testcontainers `postgres:17.3`
+container, so Docker must be running; no external PostgreSQL is needed. Run:
 `./gradlew :extensions:issuer-service:domain-attestation-store-sql:test`.
 
 ## References

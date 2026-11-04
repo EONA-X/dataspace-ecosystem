@@ -114,7 +114,7 @@ Domain READMEs (`planned` means the README does not exist yet and will be added 
 | Credentials | `docs/credentials/README.md` | done |
 | Common (policies, migration, metrics) | `extensions/common/README.md` | done |
 
-The exact list of ten domains is defined by epic #1138 (TODO: confirm).
+The list of ten domains is defined by epic #1138.
 
 ## 4. Technology Stack
 
@@ -133,7 +133,7 @@ The exact list of ten domains is defined by epic #1138 (TODO: confirm).
 
 ## 6. Getting Started
 
-The end-to-end tests run against a deployed dataspace (the Lourmel playground VM by default). Their prerequisites,
+The end-to-end tests run against a deployed dataspace (the Local Playground VM by default). Their prerequisites,
 configuration and run command are in [system-tests/readme.md](system-tests/readme.md).
 
 ## 7. OpenAPI Specifications

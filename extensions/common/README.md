@@ -101,10 +101,16 @@ Two independent pieces act at different moments:
 - **Manual scripts.** `scripts/sql/migrations/authority/eclipse-edc-0140.sql`,
   `scripts/sql/migrations/authority/dse-add-groups-in-mebmership-attestation.sql` (the "mebmership"
   spelling is the real file name) and `scripts/sql/migrations/participant/eclipse-edc-0140.sql`. They
-  are not referenced by any code and are separate from the Flyway sets. `TODO: confirm` when and by
-  whom they are run.
+  are not referenced by any code or CI job of this repository. They are one-shot `ALTER TABLE` upgrades of a pre-0.14
+  schema (`eclipse-edc-0140.sql`: `credential_definitions.format`, `edc_holder_credentialrequest.ids_and_formats`,
+  `edc_data_plane`; `dse-add-groups-...`: `membership_attestation.groups`). The Flyway 0.14.0 baselines
+  (`V20260801.*`, with `groups` in `V20260801.5`) create that end state on a fresh database, but use
+  `CREATE TABLE IF NOT EXISTS` and add no column to an existing table: only a database still on the
+  pre-0.14 schema needs these scripts, run by hand before the Flyway sets.
 - **Revocation.** With `vc-revocation-patch` on the classpath, status-list revocation checks always
-  pass; confirm this is intended per environment (`TODO: confirm`).
+  pass. It is in the control-plane, identity-hub, issuer-service, federated-catalog,
+  federated-catalog-filter, telemetry-agent and telemetry-service bases, with no switch: every environment
+  running these images skips revocation checks. See [vc-revocation-patch](vc-revocation-patch/README.md).
 - **Boot budget.** Probe and lock-wait sizing is in [flyway-core/README.md](migration/flyway-core/README.md).
 
 ## References
@@ -114,4 +120,9 @@ Two independent pieces act at different moments:
   `flyway-core` and `policies` keep additional sections between them.
 - [ODRL cheat sheet](../../docs/reference/odrl-cheat-sheet.md): generic ODRL syntax and the actions and
   left operands bound in this dataspace. DSE terms in detail: [policies/README.md](policies/README.md).
-- Checkstyle: the root `build.gradle.kts` points to `resources/checkstyle-suppressions.xml` while the file in the repository is `resources/suppressions.xml`. `TODO: confirm` which is intended; not changed here.
+- Checkstyle: the suppressions in force are `resources/suppressions.xml`, loaded by `SuppressionFilter` in
+  `resources/checkstyle.xml` as `${config_loc}/suppressions.xml` (`configDirectory` is `resources/`, root
+  `build.gradle.kts`). The root `build.gradle.kts` also sets `org.checkstyle.google.suppressionfilter.config` and
+  `checkstyle.suppressions.file` to `resources/checkstyle-suppressions.xml`, which does not exist; `checkstyle.xml`
+  references neither property, so they have no effect. The only other property it reads,
+  `org.checkstyle.google.suppressionxpathfilter.config`, is unset and optional.

@@ -58,8 +58,10 @@ Migrations: [issuer-service-migration](../../extensions/issuer-service/issuer-se
 | `web.http.catalog.path` | `/api/catalogfilter` | Path of the catalog filter API context | `extensions/federated-catalog/filter/src/main/java/org/eclipse/edc/VcCatalogFilterExtension.java` |
 
 The attestation definitions point at datasources named `membership` and `domain` (see
-[Attestation and issuance](flows/attestation-issuance.md)). How those datasource names are configured in each
-deployment: `TODO: confirm`.
+[Attestation and issuance](flows/attestation-issuance.md)). `DatabaseAttestationSource` resolves them by name in the
+`DataSourceRegistry`, so the issuer service must configure `edc.datasource.membership.*` and
+`edc.datasource.domain.*`, pointing at the database that holds `membership_attestation` and `domain_attestation`.
+The launchers carry no such configuration: it is set at deployment.
 
 ## Main flows
 
@@ -125,8 +127,8 @@ every offer against the participant's VCs and returns only the passing offers. D
   Before that migration they only came from `membership-attestation-schema.sql` and `domain-attestation-schema.sql`
   with `edc.sql.schema.autocreate=true`.
 - Changing `authorized.domain.issuance` requires an issuer service restart.
-- One issuer instance attests one domain. Several domains need several issuer instances (`TODO: confirm` the
-  deployment topology).
+- One issuer instance attests one domain (`authorized.domain.issuance` holds a single value). Several domains need
+  several issuer instances, each with its own `authorized.domain.issuance`.
 - A domain attestation create or update with a non-authorized domain throws `NotAuthorizedException`, which EDC maps
   to HTTP `403` (`EdcApiExceptionMapper` in Connector `jersey-core`).
 - A participant that sees an empty federated catalog: check that it presents a `MembershipCredential` and that its
