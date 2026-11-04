@@ -29,3 +29,8 @@ modes without this module:
   `control-plane`/`data-plane`/`identity-hub` already carry.
 
 See `extensions/common/migration/flyway-core/README.md` for the migration conventions.
+
+## Tests
+
+`TelemetryAgentMigrationExtensionTest` (`src/test/java/org/eclipse/dse/migration/telemetryagent/`). Run with
+`./gradlew :extensions:telemetry-agent:telemetry-agent-migration:test`.

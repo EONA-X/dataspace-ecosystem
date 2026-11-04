@@ -62,20 +62,21 @@ convention).
 
 ### Repository modules
 
-| Property | Default | Description | Source file |
-|----------|---------|-------------|-------------|
-| `edc.participant.id` | `anonymous` (`ServiceExtensionContext.ANONYMOUS_PARTICIPANT`) | Participant id: returned for any `did:web`, id of the seeded context, key id prefix; also the `participantContextId` migration placeholder | `extensions/identity-hub/did-web-parser/src/main/java/org/eclipse/edc/dse/identityhub/DidWebParserExtension.java`, `extensions/identity-hub/superuser-seed/src/main/java/org/eclipse/dse/identityhub/seed/ParticipantContextSeedExtension.java` |
-| `edc.ih.api.superuser.services` | `[]` | JSON list of super-user service endpoints | `ParticipantContextSeedExtension.java` |
-| `edc.ih.api.superuser.force.recreate` | `false` | Delete and recreate the super-user context at startup | `ParticipantContextSeedExtension.java` |
-| `edc.iam.sts.publickey.alias` | required | Vault alias of the STS public key | `ParticipantContextSeedExtension.java` |
-| `edc.iam.sts.privatekey.alias` | required | Vault alias of the STS private key | `ParticipantContextSeedExtension.java` |
-| `edc.vault.hashicorp.url` / `.token` / `.folder` | none | Also read by the seed to build the per-participant vault config | `ParticipantContextSeedExtension.java` |
-| `edc.migration.datasource.identityhub` | `default` | Datasource of the identity-hub migrations | `extensions/identity-hub/identity-hub-migration/src/main/java/org/eclipse/dse/migration/identityhub/IdentityHubMigrationExtension.java` |
-| `edc.migration.datasource.shared` | `default` | Datasource of the shared migrations | `extensions/common/migration/migration-shared/src/main/java/org/eclipse/dse/migration/shared/SharedMigrationExtension.java` |
-| `edc.migration.enabled`, `edc.migration.lock.retry.count`, `edc.migration.barrier.expected-modules`, `edc.migration.barrier.timeout-seconds` | see [flyway-core](../../../extensions/common/migration/flyway-core/README.md) | Flyway engine and barrier | `extensions/common/migration/flyway-core/src/main/java/org/eclipse/dse/migration/flyway/FlywayMigrationExtension.java` |
+The properties of the repository modules are documented in their own READMEs, not copied here:
 
-`did-web-parser`, `identity-hub-iatp`, `participant-activation-healer` (retry delays are constants) and
-`vc-revocation-patch` define no other `@Setting`.
+- [`superuser-seed`](../../../extensions/identity-hub/superuser-seed/README.md): `edc.participant.id`,
+  `edc.ih.api.superuser.*`, `edc.iam.sts.publickey.alias`, `edc.iam.sts.privatekey.alias`, and the
+  `edc.vault.hashicorp.url` / `.token` / `.folder` values reused for the per-participant vault config.
+- [`did-web-parser`](../../../extensions/identity-hub/did-web-parser/README.md): `edc.participant.id`, read without
+  `@Setting`.
+- [`identity-hub-migration`](../../../extensions/identity-hub/identity-hub-migration/README.md):
+  `edc.migration.datasource.identityhub`.
+- [`migration-shared`](../../../extensions/common/migration/migration-shared/README.md): `edc.migration.datasource.shared`.
+- [`flyway-core`](../../../extensions/common/migration/flyway-core/README.md): `edc.migration.*`, and
+  `edc.participant.id` as the `participantContextId` migration placeholder (its own `@Setting`, no default).
+
+`did-web-parser`, `identity-hub-iatp`, `participant-activation-healer` (retry delays are constants),
+`vc-revocation-patch` and `custom-micrometer` define no other `@Setting`.
 
 ### Upstream: datasources and SQL
 
@@ -97,11 +98,11 @@ convention).
 | Property | Default | Description | Source file |
 |----------|---------|-------------|-------------|
 | `edc.vault.hashicorp.url` | required | Vault URL | `vault-hashicorp`: `HashicorpVaultConfig` |
-| `edc.vault.hashicorp.token` | none | Token (default token authentication) | same |
+| `edc.vault.hashicorp.token` | none | Token (default token authentication) | `vault-hashicorp`: `HashicorpVaultAuthenticationExtension` |
 | `edc.vault.hashicorp.clientid` | none | OAuth2 client id for Vault access | same |
 | `edc.vault.hashicorp.clientsecret` | none | OAuth2 client secret for Vault access | same |
 | `edc.vault.hashicorp.tokenurl` | none | OAuth2 token endpoint URL | same |
-| `edc.vault.hashicorp.folder` | none | Secret folder | same |
+| `edc.vault.hashicorp.folder` | none | Secret folder | `vault-hashicorp`: `HashicorpVaultConfig` |
 | `edc.vault.hashicorp.api.secret.path` | `/v1/secret` | Secret API path | same |
 | `edc.vault.hashicorp.api.health.check.path` | `/v1/sys/health` | Health path | same |
 | `edc.vault.hashicorp.health.check.enabled` | `true` | Vault health check | same |
@@ -119,7 +120,7 @@ convention).
 | `edc.iam.credential.revocation.cache.validity` | `900000` ms | Validity of cached status list credential entries | `common-core`: `DefaultServicesExtension` |
 | `edc.iam.credential.revocation.mimetype` | `*` | Accepted revocation list content types | same |
 | `edc.iam.credential.status.check.period` | `60` s | Credential watchdog period; `<= 0` disables it | `credential-watchdog`: `CredentialWatchdogExtension` |
-| `edc.iam.credential.status.check.delay` | none (optional); the source has a constant `DEFAULT_WATCHDOG_INITIAL_DELAY = 5` | Initial delay of the watchdog, in seconds | same |
+| `edc.iam.credential.status.check.delay` | unset: random 1-4 s (`random.nextInt(1, DEFAULT_WATCHDOG_INITIAL_DELAY)`, constant `5`) | Initial delay of the watchdog, in seconds | same |
 | `edc.iam.credential.renewal.graceperiod` | `604800` s (one week) | Grace period before expiry at which renewal starts | same |
 | `edc.iam.sts.token.expiration` | `5` min | Self-issued ID token expiry | `sts-core`: `EmbeddedStsServiceExtension` |
 | `edc.statuslist.callback.address` | none | Status list endpoint address | `local-statuslist-publisher`: `LocalStatusListCredentialPublisherExtension` |

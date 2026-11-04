@@ -105,20 +105,28 @@ Supports **two modes** in the same instance:
 | `--jwks-url` | `VERIFIER_JWKS_URL` | JWKS endpoint URL of the IDP |
 | `--client-id` | `VERIFIER_CLIENT_ID` | Expected audience in the JWT token |
 | `--allowed-issuer` | _(none)_ | Allowed issuers (comma-separated) |
-| `--tenant-id` | _(none)_ | Tenant ID (Active Directory) — auto-configures JWKS URL if `--jwks-url` is empty |
-| `--static-user` | `AUTH_STATIC_USERS` | Static users in `user:pass` format (repeatable) |
+| `--static-user` | _(none)_ | Static users in `user:pass` format (repeatable, or comma-separated) |
 | `--debug` | `DEBUG=true` | Enables debug logging |
 
-**Example invocation (by kafka-proxy-k8s-manager):**
+The verifier does not load static users from the `AUTH_STATIC_USERS` environment variable. In debug mode it only logs
+a message when that variable is set. Static users reach the verifier only through `--static-user`.
+
+**Invocation by kafka-proxy-k8s-manager** (PLAIN mechanism, see `buildContainerArgs` in
+`core/kafka-proxy-k8s-manager-core/src/main/java/org/eclipse/dse/core/kafkaproxy/service/KubernetesDeployerService.java`):
 ```bash
 /usr/local/bin/oidc-token-verifier \
   --debug \
   --client-id=my-kafka-client \
-  --allowed-issuer=http://keycloak:8080/realms/master \
   --static-user=$(AUTH_STATIC_USERS)
 ```
 
-> **Important**: `--static-user=$(AUTH_STATIC_USERS)` is resolved by the container shell, where `AUTH_STATIC_USERS` is an environment variable injected from a Kubernetes Secret in `user1:pass1,user2:pass2` format.
+The manager passes only these three parameters. `--client-id` is added only when `kafka.proxy.auth.client.id` is set,
+and `--static-user` only when `kafka.proxy.auth.static.users` is set. `--jwks-url` is not passed: the verifier reads
+`VERIFIER_JWKS_URL`, which the manager copies from its own environment (all `VERIFIER_*`, `PROVIDER_*` and `INFO_*`
+variables) into the proxy container. `--allowed-issuer` is never passed by the manager.
+
+> **Important**: Kubernetes expands `$(AUTH_STATIC_USERS)` in the container arguments from the container environment.
+> The manager injects `AUTH_STATIC_USERS` from a Kubernetes Secret, in `user1:pass1,user2:pass2` format.
 
 ---
 
@@ -213,7 +221,7 @@ Binaries are placed in `/usr/local/bin/` and executable by `USER 1000` (non-root
 | `PROVIDER_CLIENT_SECRET` | provider | Client Secret |
 | `PROVIDER_TOKEN_URL` | provider | IDP token endpoint |
 | `PROVIDER_SCOPE` | provider | Requested scope(s) |
-| `AUTH_STATIC_USERS` | verifier | Static users (injected from K8s Secret) |
+| `AUTH_STATIC_USERS` | verifier | Not read as a fallback (only logged in debug mode). Used through Kubernetes expansion of `--static-user=$(AUTH_STATIC_USERS)` |
 | `DEBUG` | all | Enables `[DEBUG]` logs when `"true"` |
 
 ## Real-world Log Example
@@ -253,13 +261,48 @@ A test file `patch_main.go` was accidentally left in a `cmd/` directory. Deletin
 
 ### Static users not working
 - `AUTH_STATIC_USERS` is injected from a **Kubernetes Secret** — check its value with `kubectl get secret <name> -o yaml`
-- The expected format for `--static-user` is `user:pass` (one per flag, or CSV via env var)
-- In debug mode, loaded usernames are logged at startup
+- The expected format for `--static-user` is `user:pass` (one per flag, or comma-separated in one flag)
+- The environment variable alone does nothing: it must be expanded into `--static-user`
+- The startup debug log does not show the loaded users (see [Known limitations](#known-limitations))
+
+## Known limitations
+
+- `oidc-token-verifier` logs `Verifier started with N static users` before it parses `--static-user`. The log always
+  shows `0` static users and lists no usernames, even when static users are configured.
+- For upstream OAUTHBEARER, the manager passes `--sasl-plugin-param=--tenant-id=...` to `oidc-token-provider`
+  (`KubernetesDeployerService.java`). `cmd/oidc-token-provider/main.go` does not define `--tenant-id`, and pflag
+  rejects unknown flags, so the provider cannot start with these arguments.
+- The manager also passes `--client-secret=OAUTH2_CLIENT_SECRET` (the variable name, not its value).
+  `oidc-token-provider` uses the flag value as the secret as is; it does not resolve it from the environment.
+
+## Gradle build
+
+`plugins/build.gradle.kts` (Gradle project `:plugins`) wraps the Makefile and the image build, for example
+`./gradlew :plugins:buildAll`. The image name is `kafka-proxy-oidc-auth` by default (`-Pdocker.image.name`), with tags
+from `-Pdocker.image.tags` (default `latest`) and an optional `-Pdocker.registry`.
+
+| Task | Group | What it does |
+|---|---|---|
+| `buildGoPlugins` | build | Runs `make <target>` (default `build`; override with `-Dgo.build.target` or `GO_BUILD_TARGET`) |
+| `buildGoPluginsLinux` | build | Runs `make build-linux` (Linux binaries used by the image) |
+| `testGoPlugins` | verification | Runs `make test` |
+| `cleanGoPlugins` | build | Runs `make clean` |
+| `podmanize` | build | Builds the image with Podman and saves it to `image.tar` (depends on `buildGoPluginsLinux`) |
+| `loadToKind` | docker | Loads `image.tar` into the Kind cluster `dse-cluster` (depends on `podmanize`) |
+| `dockerize` | docker | Builds the image with Docker (depends on `buildGoPlugins`) |
+| `dockerPush` | distribution | Pushes the image to the registry (depends on `dockerize`) |
+| `buildAll` | build | Runs `testGoPlugins`, `buildGoPlugins`, then `loadToKind` (with `-PloadToKind`) or `podmanize` |
+| `cleanImage` | build | Deletes `image.tar` |
 
 ### Provider cannot obtain a token
 - Check network connectivity to the IDP from the pod (`kubectl exec`)
 - Ensure `PROVIDER_CLIENT_SECRET` is correctly mounted from the Secret
 - Check Keycloak logs for `invalid_client_credentials` errors
+
+## References
+
+- [Kafka Proxy Kubernetes Manager](../../core/kafka-proxy-k8s-manager-core/README.md): deploys the proxies that run
+  these plugins
 
 ## License
 

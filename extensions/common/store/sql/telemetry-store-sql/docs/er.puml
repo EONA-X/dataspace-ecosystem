@@ -1,14 +1,24 @@
 @startuml
 entity edc_telemetry_record {
   * record_id: string <<PK>>
-  * properties: string <<json>>
+  * type: string
+  properties: string <<json>>
   * state: int
   * state_count: int
-  * state_time_stamp: long
+  state_time_stamp: long
   * created_at: long
   * updated_at: long
-  * trace_context: string <<json>>
-  * error_detail: string
+  trace_context: string <<json>>
+  error_detail: string
+  --
+}
+
+entity edc_lease {
+  * resource_id: string <<PK>>
+  * resource_kind: string <<PK>>
+  * leased_by: string
+  leased_at: long
+  * lease_duration: int
   --
 }
 @enduml

@@ -34,8 +34,9 @@ against the same rules that are enforced in the CI build process.
 
 ## PR checkstyle validation
 
-Besides running Checkstyle locally, we also run it on our GitHub Actions pipeline. This could result in failing GitHub
-Action pipelines, and reviewers might reject PRs due to Checkstyle violations.
+Besides running Checkstyle locally, we also run it in the GitLab CI pipeline (`.gitlab/ci/test.yml`, which also runs
+`checkstyleTestFixtures`). This could result in failing pipelines, and reviewers might reject merge requests due to
+Checkstyle violations.
 Thus, it is **highly** recommended to run Checkstyle locally as well.
 
 ## [Optional] Configure code formating save action in IDE

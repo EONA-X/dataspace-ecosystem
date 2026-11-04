@@ -14,10 +14,12 @@ Class: `org.eclipse.dse.migration.shared.SharedMigrationExtension` ("Shared Data
 The scripts are Flyway-versioned (`V<version>__<name>.sql`). The module keeps a neutral name because it
 is one of the migration *sets*, alongside `control-plane-migration` and the others, not part of the engine.
 
-Today that means `edc_lease`, declared by `contract-negotiation-store-sql`,
-`transfer-process-store-sql`, `data-plane-instance-store-sql`, `policy-monitor-store-sql` and
-`data-plane-store-sql` — four of which reach the control-plane launcher through
-`controlplane-feature-sql-bom`, not through an explicit dependency.
+Today that means `edc_lease`, declared with `CREATE TABLE IF NOT EXISTS` by nine schemas (header of
+`V20260804.1__recreate_edc_lease.sql`): the upstream contract-negotiation, transfer-process,
+data-plane, data-plane-instance, policy-monitor, credential-offer, holder-credential-request and
+issuance-process stores, plus DSE's own `telemetry-record-schema.sql` (`telemetry-store-sql`). Several
+of them reach the launchers through the SQL BOMs (for example `controlplane-feature-sql-bom`), not
+through an explicit dependency.
 
 Every launcher writing to a database that holds such an object depends on **this** module. It must
 never be copy-pasted per launcher: divergent copies produce different Flyway checksums against the

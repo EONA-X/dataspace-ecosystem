@@ -13,7 +13,8 @@ optional `MembershipAttestationStatements` service replaces the default `Postgre
 
 Table `membership_attestation`: `id` (PK, default `gen_random_uuid()`), `holder_id`, `name`, `membership_type`,
 `membership_start_date` (default `now()`), `groups` (default `[]`, JSON string). Schema:
-`src/main/resources/membership-attestation-schema.sql`; diagram: `docs/er.puml`, `docs/er.png`.
+[`src/main/resources/membership-attestation-schema.sql`](src/main/resources/membership-attestation-schema.sql);
+diagram: [`docs/er.puml`](docs/er.puml), [`docs/er.png`](docs/er.png).
 
 ## Configuration
 
@@ -25,7 +26,9 @@ Table `membership_attestation`: `id` (PK, default `gen_random_uuid()`), `holder_
 
 - `save` returns `alreadyExists` when the id exists; `update` and `deleteById` return `notFound` otherwise.
 - In the PostgreSQL launcher, table creation is owned by Flyway (`issuer-service-migration`, script
-  `V20260801.5`), not by the schema file. Whether the bootstrapper still runs: `TODO: confirm`.
+  `V20260801.5`), not by the schema file. The schema file is registered with the `SqlSchemaBootstrapper`, which runs
+  it only when `edc.sql.schema.autocreate=true` (default `false`, `SqlSchemaBootstrapperExtension` in EDC Connector
+  `sql-bootstrapper`).
 
 ## Tests
 

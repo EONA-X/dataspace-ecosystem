@@ -7,7 +7,7 @@ The issuer-service domain is the dataspace's credential issuer. Issuer operators
 upstream EDC IdentityHub issuer engine turns them into `MembershipCredential` and `DomainCredential` verifiable
 credentials when a holder requests them.
 
-This README is the module-level entry point. The credential model, policy checks and the full issuance flow are in
+This README is the domain README of `extensions/issuer-service`; it links the module READMEs. The credential model, policy checks and the full issuance flow are in
 [docs/credentials/README.md](../../docs/credentials/README.md); they are linked here, not repeated.
 
 ## Architecture and modules
@@ -22,7 +22,7 @@ with `@Provider(isDefault = true)`) and a `-store-sql` module that overrides the
 | [`extensions/issuer-service/domain-attestation-store-sql`](domain-attestation-store-sql/README.md) | PostgreSQL store for table `domain_attestation` (schema `domain-attestation-schema.sql`, diagrams in `docs/`) |
 | [`extensions/issuer-service/membership-attestation-api`](membership-attestation-api/README.md) | REST API for membership attestations, in-memory default store, `FilteringCredentialStore` wrapper |
 | [`extensions/issuer-service/membership-attestation-store-sql`](membership-attestation-store-sql/README.md) | PostgreSQL store for table `membership_attestation` (schema `membership-attestation-schema.sql`, diagrams in `docs/`) |
-| [`extensions/issuer-service/issuer-service-migration`](issuer-service-migration/README.md) | Flyway migrations of the tables no shared store owns (`holders`, `edc_issuance_process`) |
+| [`extensions/issuer-service/issuer-service-migration`](issuer-service-migration/README.md) | Flyway migrations: `V20260801.4` (0.14.0 baseline: `holders`, `attestation_definitions`, `credential_definitions`, `edc_lease`, `edc_issuance_process`, `edc_jti_validation`), `V20260801.5` (`membership_attestation`, `domain_attestation`), `V20260805.2` (0.15 delta on `holders` and `edc_issuance_process`) |
 | `launchers/issuer-service` | Parent of the two launcher modules below (`build.gradle.kts` only) |
 | [`launchers/issuer-service/issuer-service-base`](../../launchers/issuer-service/issuer-service-base/README.md) | Runtime with both attestation API modules, the EDC issuer service BOM and in-memory stores |
 | [`launchers/issuer-service/issuer-service-postgresql-hashicorpvault`](../../launchers/issuer-service/issuer-service-postgresql-hashicorpvault/README.md) | Shadow jar and Docker image: adds both SQL stores, the SQL BOM, HashiCorp Vault and the Flyway modules |
@@ -40,15 +40,16 @@ Both controllers are registered on the `ISSUERADMIN` web context (`IssuerService
 | `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-membership` | `extensions/issuer-service/membership-attestation-api/src/main/java/org/eclipse/edc/issuerservice/api/MembershipAttestationApiController.java` |
 | `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-domain` | `extensions/issuer-service/domain-attestation-api/src/main/java/org/eclipse/edc/issuerservice/api/DomainAttestationApiController.java` |
 
-Operations on each: `POST` (create, returns the id), `PUT` (update), `DELETE /{id}`, `POST /request` (query with a
-`QuerySpec`). Notes verified in the controllers:
+Operations on each: `POST` (create, `201` with the id of the request body), `PUT` (update), `DELETE /{id}`,
+`POST /request` (query with a `QuerySpec`). Notes verified in the controllers:
 
 - Domain create and update throw `NotAuthorizedException` when `authorized.domain.issuance` is empty or differs from the
-  request's `domain`.
-- Membership create sets `membershipStartDate` to the current instant and defaults `groups` to an empty list.
+  request's `domain`. EDC maps it to HTTP `403` (`EdcApiExceptionMapper` in Connector `jersey-core`).
+- Domain create returns the request id, but both domain stores generate their own id, so the returned id is not the
+  stored one (see [domain-attestation-api](domain-attestation-api/README.md)).
+- Membership create and update both set `membershipStartDate` to `Instant.now()` and default `groups` to an empty list.
 - `participantContextId` is accepted in the path but not used by either controller.
-- The literal value of `Versions.UNSTABLE` and the exact HTTP status mapping of `NotAuthorizedException`:
-  `TODO: confirm` (defined upstream in EDC).
+- `Versions.UNSTABLE` is `/v1alpha` (`Versions.java` in IdentityHub `issuer-admin-api-configuration`).
 
 ### Storage
 
@@ -79,8 +80,8 @@ Flyway script `V20260801.5__complete_0_14_0_baseline_legacy_tables.sql` in `issu
 | `WEB_HTTP_ISSUERADMIN_PATH` | `/api/issueradmin` | Issuer admin API (attestation endpoints) (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_ISSUANCE_PORT` | `8282` | Issuance API (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_ISSUANCE_PATH` | `/api/issuance` | Issuance API (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
-| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Attestation API (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
-| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Attestation API (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Context `attestation` (port); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Context `attestation` (path); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STS_PORT` | `8484` | Secure token service (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STS_PATH` | `/api/sts` | Secure token service (path) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
 | `WEB_HTTP_STATUSLIST_PORT` | `9999` | Status list (port) | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault/Dockerfile` |
@@ -129,6 +130,4 @@ are short and stay inline, so no `flows/` directory is needed.
 - [docs/credentials/README.md](../../docs/credentials/README.md) and
   [flows/attestation-issuance.md](../../docs/credentials/flows/attestation-issuance.md): credential model, policies, issuance.
 - [issuer-service-migration README](issuer-service-migration/README.md).
-- `DOMAIN_CREDENTIAL.md`, `DOMAIN_DATASPACE.md` and `MEMBERSHIP_CREDENTIAL.md` (named in the ticket) do not exist under
-  `docs/credentials/`; the credential model is covered by `docs/credentials/README.md`.
 - Test fixture provisioning of definitions: `system-tests/runner/src/testFixtures/java/org/eclipse/edc/test/system/AbstractAuthority.java`.

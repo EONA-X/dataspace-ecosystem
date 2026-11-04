@@ -11,11 +11,11 @@ the catalog discovery policy context.
 | Side | Class | Role |
 |------|-------|------|
 | Participant control plane | `CatalogFilteringController` (`extensions/control-plane/control-plane-federated-catalog-filter`) | `GET /catalog/participantCatalog`: builds a token, calls the authority filter |
-| Participant control plane | `AuthorityCatalogDidResolver` | Resolves the catalog filter URL from `dse.authority.did` |
+| Participant control plane | `AuthorityCatalogDidResolver` | Resolves the catalog filter URL from `dse.authority.did`: DID document service of type `FederatedCatalogFilterService` |
 | Authority | `VcCatalogFilterController` (`extensions/federated-catalog/filter`) | `POST /filter` on the `catalog` web context |
 | Authority | `IdentityServiceValidator` | Validates the token and returns the `ClaimToken` with the `vc` claim |
 | Authority | `FederatedCatalogService` | Fetches the federated catalog and filters it |
-| Authority | `AuthorityCatalogFilterDidResolver` | Resolves the catalog URL from `dse.authority.did` |
+| Authority | `AuthorityCatalogFilterDidResolver` | Resolves the federated catalog URL from `dse.authority.did`: DID document service of type `FederatedCatalogService` |
 | Both | `CatalogDiscoveryPolicyContext` (`extensions/common/policies`) | Policy context of the `catalog.discovery` scope, carries the caller's VCs |
 
 ## Sequence
@@ -35,7 +35,7 @@ sequenceDiagram
     FC-->>F: JSON array of catalogs
     F->>F: JSON-LD expand + transform to Catalog
     F->>F: filterCatalog (see rules below)
-    F-->>CP: 200 + filtered catalogs, or 204 when empty
+    F-->>CP: 200 + filtered catalogs, or 204 when the token is invalid or no catalog was retrieved
 ```
 
 ## Filtering rules
@@ -50,6 +50,8 @@ From `extensions/federated-catalog/filter/src/main/java/org/eclipse/edc/util/Fed
    - All offers pass: dataset kept as is.
    - Some offers pass: dataset kept with only the passing offers.
    - No offer passes: dataset removed.
+4. **Catalog.** A non-null catalog is never removed (null entries are skipped). When all its datasets are removed, it is returned with an empty dataset
+   list and its data services and properties unchanged.
 
 Each evaluation first runs `NonFullMemberDefaultDenyValidator` (see the
 [domain README](../README.md#credential-checks-during-policy-evaluation)). A participant without a
@@ -71,8 +73,8 @@ dataset:
 | Case | Status | Source |
 |------|--------|--------|
 | Missing request or token | `400` | `VcCatalogFilterController.filter` |
-| At least one catalog after filtering | `200` with a JSON array | `VcCatalogFilterController.filter` |
-| Token invalid (`IdentityServiceValidator.validate` returns no content) or no catalog left | `204` | `VcCatalogFilterController.filter` |
+| At least one catalog after filtering, even one whose datasets were all removed (returned with an empty dataset list) | `200` with a JSON array | `VcCatalogFilterController.filter`, `FederatedCatalogService.filterCatalog` |
+| Token invalid (`IdentityServiceValidator.validate` returns no content), or the remote source returns no catalog | `204` | `VcCatalogFilterController.filter`, `FederatedCatalogService.fetchAndFilterCatalog` |
 | Any exception (URL resolution, catalog fetch) | `500` | `VcCatalogFilterController.filter` |
 
 The participant-side `CatalogFilteringController` returns the authority's body with `200` when it is not empty,

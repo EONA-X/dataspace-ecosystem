@@ -16,9 +16,16 @@ Extensions (listed in `META-INF/services/org.eclipse.edc.spi.system.ServiceExten
 - `FilteredCredentialStoreExtension` ("FilteredCredentialStore"): provides a `FilteringCredentialStore` wrapping the
   injected `CredentialStore`, with `@Provider(isDefault = false)`.
 
-Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-membership`
+Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-membership`, where
+`Versions.UNSTABLE` is `/v1alpha` (IdentityHub `issuer-admin-api-configuration`)
 (`MembershipAttestationApiController`, contract in `MembershipAttestationAdminApi`, body
 `MembershipAttestationDto(id, name, holderId, membershipType, groups)`).
+
+Dependency versions: `build.gradle.kts` pins four EDC artifacts at `0.13.0` by literal coordinate
+(`org.eclipse.edc:identity-hub-credentials-store-sql`, `org.eclipse.edc:sql-lib`,
+`org.eclipse.edc:issuerservice-issuance-spi`, `org.eclipse.edc:issuance-process-store-sql`), while every other EDC
+dependency comes from the version catalog at `0.15.0` (`gradle/libs.versions.toml`). Which version wins on a
+launcher classpath depends on Gradle conflict resolution: `TODO: confirm`.
 
 | Operation | Result |
 |-----------|--------|

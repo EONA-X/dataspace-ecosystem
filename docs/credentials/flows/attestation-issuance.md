@@ -28,7 +28,7 @@ sequenceDiagram
 ## 1. Attestation API
 
 Both controllers are registered on the `ISSUERADMIN` web context and use `Versions.UNSTABLE` from
-`org.eclipse.edc.identityhub.api`.
+`org.eclipse.edc.identityhub.api` (value `/v1alpha`, IdentityHub `issuer-admin-api-configuration`).
 
 | Credential | Base path | Controller |
 |------------|-----------|------------|
@@ -39,7 +39,7 @@ Operations, identical on both paths:
 
 | HTTP | Path | Action | Success |
 |------|------|--------|---------|
-| `POST` | `/` | Create, returns the attestation id | `201 Created` |
+| `POST` | `/` | Create, returns the id of the request body. For Domain, both stores ignore that id and generate their own, so the returned id is not the stored one | `201 Created` |
 | `PUT` | `/` | Update | `204 No Content` (void method) |
 | `DELETE` | `/{id}` | Delete | `204 No Content` (void method) |
 | `POST` | `/request` | Query with a `QuerySpec` | `200 OK` |

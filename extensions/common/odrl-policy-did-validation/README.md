@@ -21,8 +21,10 @@ The registered validator checks, in this order:
 The DID pattern is `^did:[a-z0-9]+:[^:]+.*$` (`OdrlPolicyDidValidator.java`). A null or blank value passes
 this validator and is rejected by the mandatory check instead.
 
-Registering a second validator for the same type may replace or combine with the upstream one; the
-behavior depends on `JsonObjectValidatorRegistry`. `TODO: confirm`.
+This validator combines with the upstream one, it does not replace it. Upstream
+`JsonObjectValidatorRegistryImpl` (`core/common/runtime-core`) keeps a set of validators per type and
+merges their results, so the upstream `ContractRequestValidator` (registered by
+`ContractNegotiationApiExtension`) still runs, and a request must pass both.
 
 ## Configuration
 

@@ -15,7 +15,8 @@ EDC extension providing DSE-specific ODRL constraint functions (membership, gene
 - [Declared terms (not evaluated)](#declared-terms-not-evaluated)
 - [Error Reporting](#error-reporting)
 - [Wiring / Deployment](#wiring--deployment)
-- [Testing](#testing)
+- [Configuration](#configuration)
+- [Tests](#tests)
 - [Functional / Live Testing](#functional--live-testing)
 - [References](#references)
 
@@ -51,9 +52,9 @@ Both namespaces must be bound: EDC's `ScopeFilter` drops a constraint whose left
 
 Three constraint functions, all extending `AbstractDynamicCredentialConstraintFunction` (a thin base delegating to `CredentialsUtils` — the module's shared, static-method-only home for `getCredentialList` — reads the `"vc"` claim off the `ParticipantAgent`, i.e. the credentials already verified and attached earlier in the request pipeline — plus `parseListEncodedClaim`, `evaluateClaims`/`evaluateField`/`evaluateCollectionField`, `sanitizeClaims`, and `sanitizeLeftOperand`, used by the two claim-path-based functions below and, through `getCredentialList` and `evaluateClaims`, by `NonFullMemberDefaultDenyValidator`):
 
-- **`MembershipConstraintFunction`** — left-operand `eox-policy:Membership`, right-operand must be the literal `"active"`; passes if the participant holds *any* `MembershipCredential`, regardless of claim content.
-- **`JsonPathCredentialConstraintFunction`** — left-operand `eox-policy:GenericClaim.$.<CredentialType>.<dotted.claim.path>`; supports `EQ`/`NEQ`/`IN`/`HAS_PART`/`IS_NONE_OF` against the named claim inside that credential type's `credentialSubject`.
-- **`CatalogDiscoveryConstraintFunction`** — same claim-evaluation logic as `JsonPathCredentialConstraintFunction`, shared via `CredentialsUtils` (see [Testing](#testing)), left-operand `eox-policy:RestrictedDiscoveryClaim.$.<CredentialType>.<path>`. Deliberately bound to `CATALOG_DISCOVERY_SCOPE`/`NEGOTIATION_SCOPE`/`TRANSFER_SCOPE` only, **not** `CATALOG_SCOPE` (see `registerBindings` in `PolicyEvaluationExtension`) — so the same policy used as both `accessPolicyId` and `contractPolicyId` still shows the offer in the provider's own raw catalog (constraint unbound there → dropped by `ScopeFilter` → unconditional permit), while the actual gating happens in the authority's federated-catalog-filter and again at negotiation/transfer.
+- **`MembershipConstraintFunction`** — left-operand `eox-policy:Membership`, right-operand must be the literal `"active"`; passes if the participant holds *any* `MembershipCredential`, regardless of claim content. The operator is not checked. Bound to all four scopes: `CATALOG_SCOPE`, `NEGOTIATION_SCOPE`, `TRANSFER_SCOPE`, `CATALOG_DISCOVERY_SCOPE`.
+- **`JsonPathCredentialConstraintFunction`** — left-operand `eox-policy:GenericClaim.$.<CredentialType>.<dotted.claim.path>`; supports `EQ`/`NEQ`/`IN`/`HAS_PART`/`IS_NONE_OF` against the named claim inside that credential type's `credentialSubject`. Bound to `NEGOTIATION_SCOPE` and `TRANSFER_SCOPE` only. The function is also registered for the catalog and catalog-discovery contexts, but with no binding there `ScopeFilter` drops the constraint before it runs.
+- **`CatalogDiscoveryConstraintFunction`** — same claim-evaluation logic as `JsonPathCredentialConstraintFunction`, shared via `CredentialsUtils` (see [Tests](#tests)), left-operand `eox-policy:RestrictedDiscoveryClaim.$.<CredentialType>.<path>`. Deliberately bound to `CATALOG_DISCOVERY_SCOPE`/`NEGOTIATION_SCOPE`/`TRANSFER_SCOPE` only, **not** `CATALOG_SCOPE` (see `registerBindings` in `PolicyEvaluationExtension`) — so the same policy used as both `accessPolicyId` and `contractPolicyId` still shows the offer in the provider's own raw catalog (constraint unbound there → dropped by `ScopeFilter` → unconditional permit), while the actual gating happens in the authority's federated-catalog-filter and again at negotiation/transfer.
 
 For any claim value that is a `String`, `CredentialsUtils.evaluateClaims` (used by `JsonPathCredentialConstraintFunction`, `CatalogDiscoveryConstraintFunction`, and `NonFullMemberDefaultDenyValidator`) first tries `parseListEncodedClaim`: if the string looks like a serialized list (`{a,b}` — Postgres array literal — or `["a","b"]` — JSON array), it's parsed back into a `List<String>` and evaluated as a collection; otherwise it's evaluated as a scalar. A scalar claim under `HAS_PART` is treated as "does the singleton match" rather than rejected, since JSON-LD compaction legitimately collapses a real single-element list claim into a bare scalar before it ever reaches this code — a claim that lost its list-ness through a lower-level bug (e.g. a naive DB read of an array column, #595) looks identical by the time it gets here, which is exactly why `parseListEncodedClaim` exists as a second line of defense independent of whatever fixed the value at the source.
 
@@ -270,7 +271,11 @@ POST .../identity/v1alpha/participants/<holder_did_b64>/credentials/request
 ```
 Decode the returned `rawVc` (JWT, 2nd `.`-separated base64 segment) and confirm `credentialSubject.groups` is present before re-testing the policy.
 
-## Testing
+## Configuration
+
+No `@Setting` in this module.
+
+## Tests
 
 - `CredentialsUtils`-level coverage lives inside each caller's own test class (no direct test of the utility class in isolation).
 - `MembershipConstraintFunctionTest`, `CredentialTypePredicateTest`, `DefaultScopeExtractorTest`, `PolicyEvaluationExtensionTest`, `NonFullMemberDefaultDenyValidatorTest` — one test class per remaining class.
@@ -313,4 +318,5 @@ All three scenarios above passed against the real deployment, confirming `parseL
 ## References
 
 - Domain README: [common](../README.md), section "ODRL policy evaluation with DID validation".
-- [ODRL cheat sheet](../../../docs/reference/odrl-cheat-sheet.md): operators and syntax.
+- [ODRL cheat sheet](../../../docs/reference/odrl-cheat-sheet.md): generic ODRL syntax, and a summary
+  of the actions and left operands bound in this dataspace. The DSE terms are specified here.

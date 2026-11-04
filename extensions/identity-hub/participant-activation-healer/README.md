@@ -18,8 +18,9 @@ No `@Setting` in this module. The retry delays (3, 8, 20 and 45 s) are constants
 
 ## Behavior
 
-For a `ParticipantContextCreated` event whose manifest is active, the healer checks the context state after 3, 8, 20 and
-45 s (about 76 s in total).
+For a `ParticipantContextCreated` event whose manifest is active, the healer checks the context state with delays of
+3, 8, 20 and 45 s between checks, so at about 3, 11, 31 and 76 s after the event. A new check is scheduled only while
+the state is still `CREATED`.
 
 - State still `CREATED`: it activates the context and reschedules a check.
 - State `ACTIVATED` or `DEACTIVATED`: left alone.

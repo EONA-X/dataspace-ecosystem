@@ -40,7 +40,7 @@ Properties live in the module READMEs, not here:
 
 ### Participant activation and the activation healer
 
-At startup the [superuser-seed](superuser-seed/README.md) creates (or, on restart, only re-seeds the vault config of) the super-user participant context. The [participant-activation-healer](participant-activation-healer/README.md) then re-activates a context left in `CREATED` state, retrying after 3, 8, 20 and 45 s.
+At startup the [superuser-seed](superuser-seed/README.md) creates (or, on restart, only re-seeds the vault config of) the super-user participant context. The [participant-activation-healer](participant-activation-healer/README.md) then re-activates a context left in `CREATED` state, with delays of 3, 8, 20 and 45 s between checks (about 76 s in total).
 
 Why: the upstream IdentityHub 0.15.x adds the key pair before activation, and DID publication on `KeyPairAdded` fails while the context is `CREATED` (see the [EDC 0.15 upgrade guide](../../docs/devlog/2026-09-11-edc-0.15-upgrade-guide.md)). Upstream, `DidDocumentServiceImpl.publish` refuses to publish unless the context state is `ACTIVATED` (`Cannot publish DID ... because the ParticipantContext state is not 'ACTIVATED'`).
 

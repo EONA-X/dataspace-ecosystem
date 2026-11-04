@@ -26,7 +26,7 @@ Resolved with `./gradlew :launchers:issuer-service:issuer-service-postgresql-has
 | [`extensions/issuer-service/domain-attestation-store-sql`](../../../extensions/issuer-service/domain-attestation-store-sql/README.md) | this launcher | PostgreSQL domain store (overrides in-memory) |
 | [`extensions/common/migration/flyway-core`](../../../extensions/common/migration/flyway-core/README.md) | this launcher | Flyway engine |
 | [`extensions/common/migration/migration-shared`](../../../extensions/common/migration/migration-shared/README.md) | this launcher | Migration set for `edc_lease` |
-| [`extensions/issuer-service/issuer-service-migration`](../../../extensions/issuer-service/issuer-service-migration/README.md) | this launcher | Migration set for `holders`, `edc_issuance_process` |
+| [`extensions/issuer-service/issuer-service-migration`](../../../extensions/issuer-service/issuer-service-migration/README.md) | this launcher | Migration set: `V20260801.4` (0.14.0 baseline: `holders`, `attestation_definitions`, `credential_definitions`, `edc_lease`, `edc_issuance_process`, `edc_jti_validation`), `V20260801.5` (`membership_attestation`, `domain_attestation`), `V20260805.2` (0.15 delta on `holders`, `edc_issuance_process`) |
 | [`extensions/identity-hub/identity-hub-migration`](../../../extensions/identity-hub/identity-hub-migration/README.md) | this launcher | Migration set for tables shared with the identity-hub |
 | [`spi/issuer-service-spi`](../../../spi/issuer-service-spi/README.md), `spi/migration-spi` | transitive | Attestation and migration contracts |
 
@@ -57,16 +57,17 @@ default are marked. Repository defaults and deployed values (Helm, compose) are 
 | `WEB_HTTP_ISSUERADMIN_PATH` | `/api/issueradmin` | Issuer admin API (attestation endpoints); upstream default `/api/issuer` (path) | `Dockerfile`; `issuer-admin-api-configuration`: `IssuerAdminApiConfigurationExtension` |
 | `WEB_HTTP_ISSUANCE_PORT` | `8282` | DCP issuance API; upstream default `13132` (port) | `Dockerfile`; `dcp-issuer-api`: `IssuerApiExtension` |
 | `WEB_HTTP_ISSUANCE_PATH` | `/api/issuance` | DCP issuance API; upstream default `/api/issuance` (path) | `Dockerfile`; `dcp-issuer-api`: `IssuerApiExtension` |
-| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Attestation API. (port) | `Dockerfile` |
-| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Attestation API. (path) | `Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PORT` | `8383` | Context `attestation` (port); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `Dockerfile` |
+| `WEB_HTTP_ATTESTATION_PATH` | `/api/attestation` | Context `attestation` (path); context not registered by any module, the attestation endpoints are on `issueradmin`: `TODO: confirm` | `Dockerfile` |
 | `WEB_HTTP_STS_PORT` | `8484` | Secure token service; upstream default `9292` (port) | `Dockerfile`; `sts-api`: `StsApiConfigurationExtension` |
 | `WEB_HTTP_STS_PATH` | `/api/sts` | Secure token service; upstream default `/api/sts` (path) | `Dockerfile`; `sts-api`: `StsApiConfigurationExtension` |
 | `WEB_HTTP_STATUSLIST_PORT` | `9999` | Status list. (port) | `Dockerfile` |
 | `WEB_HTTP_STATUSLIST_PATH` | `/api/statuslist` | Status list. (path) | `Dockerfile` |
 
 The `WEB_HTTP_*` variables map to the `web.http.<context>.port` and `.path` properties (EDC environment variable
-convention). Contexts `identity` (`15151`, `/api/identity`) and `ih-did` (`10100`, `/`) are also
-defined upstream by `identity-api-configuration` and `local-did-publisher`, with no override in the `Dockerfile`.
+convention). Contexts `identity` (`15151`, `/api/identity`) and `did` (`10100`, `/`; constant
+`IdentityHubApiContext.IH_DID`, keys `web.http.did.port` and `web.http.did.path`) are also defined upstream by
+`identity-api-configuration` and `local-did-publisher`, with no override in the `Dockerfile`.
 
 ### Repository modules
 
@@ -134,7 +135,7 @@ defined upstream by `identity-api-configuration` and `local-did-publisher`, with
 | `edc.issuance.anonymous.allowed` | `false` | Allow anonymous onboarding | `dcp-issuer-core`: `DcpIssuerCoreExtension` |
 | `edc.iam.accesstoken.jti.validation` | `false` | Access tokens usable once | `dcp-issuer-core`: `DcpIssuerCoreExtension`; `common-core`: `DefaultServicesExtension` |
 | `edc.issuer.statuslist.signing.key.alias` | required | Vault alias of the key signing status list credentials | `issuerservice-credentials`: `CredentialServiceExtension` |
-| `edc.statuslist.callback.address` | none | Status list endpoint address | `local-statuslist-publisher`: `LocalStatusListCredentialPublisherExtension` |
+| `edc.statuslist.callback.address` | derived when unset: `http://<edc.hostname>:<web.http.statuslist.port><web.http.statuslist.path>` (upstream defaults `9999`, `/statuslist`) | Status list endpoint address | `local-statuslist-publisher`: `LocalStatusListCredentialPublisherExtension` |
 | `edc.iam.credential.revocation.cache.validity` | `900000` ms | Cache of status list credentials | `common-core`: `DefaultServicesExtension` |
 | `edc.iam.credential.revocation.mimetype` | `*` | Accepted revocation list content types | same |
 | `edc.iam.sts.token.expiration` | `5` min | Self-issued ID token expiry | `sts-core`: `EmbeddedStsServiceExtension` |

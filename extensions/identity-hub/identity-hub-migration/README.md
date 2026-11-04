@@ -19,7 +19,7 @@ and the issuer-service launcher. Five upstream store modules sit in both SQL BOM
 
 ```
 identity-hub-credentials-store-sql      -> credential_resource
-identity-hub-did-store-sql              -> did resources
+identity-hub-did-store-sql              -> did_resources
 identity-hub-keypair-store-sql          -> keypair_resource
 identity-hub-participantcontext-store-sql -> participant_context
 sts-client-store-sql                    -> edc_sts_client
@@ -28,8 +28,10 @@ sts-client-store-sql                    -> edc_sts_client
 Both runtimes therefore create those tables, in the same database, and either may boot first. Wiring the set into only
 one of them would make the migration depend on boot order.
 
-The two tables only the identity-hub creates, `edc_credential_offers` and `edc_holder_credentialrequest`, are guarded on
-table existence, so the set is a no-op against a database that has no identity-hub.
+The baseline `V20260801.3__baseline_edc_0_14_0.sql` also creates `edc_credential_offers` and
+`edc_holder_credentialrequest` (`CREATE TABLE IF NOT EXISTS`), so both tables exist in every database the set runs on,
+the issuer-service one included. Only the 0.15 delta `V20260805.1__edc_0_15_identity_hub.sql` guards its changes to
+these two tables on table existence.
 
 ## Configuration
 

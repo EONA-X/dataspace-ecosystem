@@ -12,6 +12,8 @@ This is the complete documentation for the Kafka Proxy Kubernetes Manager, a ser
 - [Authentication Mechanisms](#authentication-mechanisms)
 - [TLS Listener Configuration](#tls-listener-configuration)
 - [Security Considerations](#security-considerations)
+- [Tests](#tests)
+- [References](#references)
 
 ## Overview
 
@@ -31,7 +33,7 @@ The Kafka Proxy Kubernetes Manager is an EDC (Eclipse Dataspace Connector) exten
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│ 1. DISCOVERY CYCLE (every 10s by default)                       │
+│ 1. DISCOVERY (start of each check cycle, 15s)                   │
 │    ┌──────────────────────────────────────────────────────┐    │
 │    │ VaultDiscoveryService                                  │    │
 │    │ • Lists all keys in secret/<folder>/                  │    │
@@ -62,7 +64,7 @@ The Kafka Proxy Kubernetes Manager is an EDC (Eclipse Dataspace Connector) exten
 └──────────────────────────┼───────────────────────────────────────┘
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│ 3. DEPLOYMENT CYCLE (every 15s by default)                      │
+│ 3. DEPLOYMENT (same cycle, right after discovery)               │
 │    ┌──────────────────────────────────────────────────────┐    │
 │    │ KafkaProxyOrchestrator - SINGLE PROXY PATTERN         │    │
 │    │ • Reads ALL EDRs from ready queue                     │    │
@@ -81,7 +83,7 @@ The Kafka Proxy Kubernetes Manager is an EDC (Eclipse Dataspace Connector) exten
 │    │   kp-{participant}-service                            │    │
 │    │ • Creates Deployment with kafka-proxy container       │    │
 │    │ • Creates/Updates Service with FIXED name & port      │    │
-│    │   Service: kp-consumer-service:30001 (always same)    │    │
+│    │   Service: kp-consumer-service:30003 (always same)    │    │
 │    │ • Configures authentication (if enabled)              │    │
 │    │ • Configures TLS listener (if enabled)                │    │
 │    │ • Configures upstream Kafka connection (TLS/SASL)     │    │
@@ -94,12 +96,12 @@ The Kafka Proxy Kubernetes Manager is an EDC (Eclipse Dataspace Connector) exten
 │    ┌──────────────────────────────────────────────────────┐    │
 │    │ Deployment: kp-consumer-<newest-edr-id>                │    │
 │    │ Service: kp-consumer-service (STANDARDIZED, FIXED)     │    │
-│    │ Port: 30001 (FIXED)                                    │    │
+│    │ Port: 30003 (kafka.proxy.base.port default)            │    │
 │    │                                                        │    │
 │    │ • Only ONE proxy deployment running at a time         │    │
 │    │ • Service name stays constant for DNS registration    │    │
 │    │ • External clients always connect to same FQDN:       │    │
-│    │   kp-consumer-service.default.svc.cluster.local:30001 │    │
+│    │   kp-consumer-service.default.svc.cluster.local:30003 │    │
 │    │ • When new EDR arrives: old deployment deleted,       │    │
 │    │   new deployment created, service updated to point    │    │
 │    │   to new deployment (seamless switchover)             │    │
@@ -134,7 +136,10 @@ The Kafka Proxy Kubernetes Manager is an EDC (Eclipse Dataspace Connector) exten
   - Example: `kp-consumer-caa92ff5-2dbb-432d-b35c-2e2ac487544d`
 - **Service Name**: `kp-{participant}-service` (FIXED, never changes)
   - Example: `kp-consumer-service`
-- **Port**: `30001` (FIXED)
+- **Port**: value of `kafka.proxy.base.port` (default `30003`), the same for every EDR
+  - Broker ports are allocated sequentially from `kafka.proxy.base.port + 1`
+- **Advertised address**: `kafka.proxy.service.fqdn` (default `eona-x.org`) when set; the
+  `kp-{participant}-service.{namespace}` name is used only when that setting is empty
 
 **Deployment Behavior**:
 1. **Multiple EDRs Queued**: Orchestrator selects NEWEST EDR by vault creation timestamp
@@ -151,8 +156,8 @@ T2: EDR-C arrives → Delete kp-consumer-<EDR-B>, Deploy kp-consumer-<EDR-C>
 
 At all times:
 - Service name: kp-consumer-service (unchanged)
-- Service port: 30001 (unchanged)
-- External DNS: kp-consumer-service.default.svc.cluster.local:30001
+- Service port: 30003 (default kafka.proxy.base.port, unchanged)
+- In-cluster DNS: kp-consumer-service.default.svc.cluster.local:30003
 ```
 
 ### State Machine
@@ -176,18 +181,20 @@ This section provides detailed technical documentation for each component in the
 
 ### VaultDiscoveryService
 
-**Package:** `org.eclipse.edc.kafkaproxy.vault`  
+**Package:** `org.eclipse.dse.core.kafkaproxy.service`  
 **File:** `VaultDiscoveryService.java`
 
 Performs automatic discovery of Kafka EDRs in HashiCorp Vault with intelligent caching and deduplication.
 
 #### Key Responsibilities:
 
-- **Discovery Cycle Management**: Runs periodic discovery cycles every N seconds (configurable)
+- **Discovery Cycle Management**: Runs one discovery pass each time the orchestrator processes the deployment queue
+  (every `kafka.proxy.check.interval` seconds). It has no scheduler of its own.
 - **Secret Listing**: Lists all secrets from configured path using `vault.logical().list()`
   - Root level: `secret/` → lists `secret/edr--*`
   - Folder level: `secret/consumer/` → lists `secret/consumer/edr--*`
-- **EDR Filtering**: Only processes secrets starting with configured prefix (default: `edr--`)
+- **EDR Filtering**: Only processes secrets starting with `edr--`. The prefix is hardcoded (`EDR_PREFIX` constant in
+  `VaultDiscoveryService`, `EDR_KEY_PREFIX` in `KubernetesDeployerService`); `kafka.proxy.edr.prefix` is not read.
 - **Type Validation**: Reads full secret content and validates `type` field equals `kafka`
 - **Property Validation**: Checks for required Kafka properties:
   - `bootstrap.servers`: Kafka broker addresses
@@ -236,8 +243,6 @@ Uses Vault KV v2 custom_metadata API (HTTP POST to `/v1/secret/metadata/{path}`)
 - `kafka.proxy.vault.addr`: Vault server address
 - `kafka.proxy.vault.token`: Vault authentication token
 - `kafka.proxy.vault.folder`: Vault folder for multi-tenant organization
-- `kafka.proxy.discovery.interval`: Discovery cycle interval in seconds
-- `kafka.proxy.edr.prefix`: EDR key prefix filter
 
 #### Performance Optimizations:
 
@@ -248,10 +253,12 @@ Uses Vault KV v2 custom_metadata API (HTTP POST to `/v1/secret/metadata/{path}`)
 
 ### AutomaticDiscoveryQueueService
 
-**Package:** `org.eclipse.edc.kafkaproxy.queue`  
+**Package:** `org.eclipse.dse.core.kafkaproxy.service`  
 **File:** `AutomaticDiscoveryQueueService.java`
 
-Extends FileQueueService with automatic discovery integration and queue population.
+Extends FileQueueService with automatic discovery integration and queue population. Its override of
+`processDeploymentQueue()` calls `performAutomaticDiscovery()` first, then reads the queue. This is the only place
+where discovery runs, so discovery happens once per orchestrator cycle (`kafka.proxy.check.interval`).
 
 #### Key Responsibilities:
 
@@ -315,12 +322,12 @@ edr--orphaned-2
 #### Configuration:
 
 - `kafka.proxy.shared.dir`: Base directory for queue files (default: `/shared`)
-- `kafka.proxy.discovery.interval`: How often automatic discovery runs
+- `kafka.proxy.check.interval`: Discovery runs at the start of each check cycle
 - All VaultDiscoveryService configuration inherited
 
 ### VaultService
 
-**Package:** `org.eclipse.edc.kafkaproxy.vault`  
+**Package:** `org.eclipse.dse.core.kafkaproxy.service`  
 **File:** `VaultService.java`
 
 Unified vault client providing both discovery and property retrieval functionality.
@@ -366,7 +373,7 @@ EdrProperties props = vaultService.convertToEdrProperties(result);
 
 ### KubernetesDeployerService
 
-**Package:** `org.eclipse.edc.kafkaproxy.k8s`  
+**Package:** `org.eclipse.dse.core.kafkaproxy.service`  
 **File:** `KubernetesDeployerService.java`
 
 Deploys and manages Kubernetes resources for kafka-proxy instances with single-proxy enforcement.
@@ -386,17 +393,18 @@ Deploys and manages Kubernetes resources for kafka-proxy instances with single-p
 **Deployment Flow**:
 1. **Find Existing Deployments**: Query all deployments with participant label
 2. **Delete All Existing**: Remove all found deployments (ensures single proxy)
-3. **Wait for Cleanup**: Brief wait (2s) for Kubernetes to complete deletion
+3. **Wait for Cleanup**: Polls every 500 ms until the deleted deployments are gone, with a 30 s timeout
+   (`waitForDeploymentsDeletion`); on timeout it logs a warning and proceeds
 4. **Create New Deployment**: Create deployment for new EDR with unique name
 5. **Update Service**: Create/update service with FIXED name pointing to new deployment
 
 **Naming Strategy**:
 - **Deployment**: `kp-{participant}-{edr-short-id}` (EDR-specific, changes)
 - **Service**: `kp-{participant}-service` (FIXED, never changes)
-- **Port**: `30001` (FIXED for consistency)
+- **Port**: `kafka.proxy.base.port` (default `30003`), the same for every EDR
 
 **Benefits**:
-- External load balancers register ONE fixed FQDN: `kp-consumer-service.default.svc.cluster.local:30001`
+- External load balancers register ONE fixed FQDN: `kp-consumer-service.default.svc.cluster.local:30003`
 - No port conflicts (always same port)
 - Clean switchover between EDRs (delete old, deploy new)
 - Service selector automatically updated to new deployment
@@ -409,12 +417,15 @@ kind: Deployment
 metadata:
   name: kp-{participant}-{edr-short-id}  # EDR-specific
   labels:
+    app.kubernetes.io/managed-by: kafka-proxy-k8s-manager
     app: kp-{participant}-{edr-short-id}
     edr-id: edr--{full-uuid}
     component: kafka-proxy
     managed-by: edr-kubectl-deployer
     owner-participant: {safe-participant-id}
     owner-participant-full: {full-participant-id}
+    # plus app.kubernetes.io/name, instance, component, tls-enabled, security-protocol
+    # and any labels from kafka.proxy.pod.labels
 spec:
   replicas: 1
   selector:
@@ -422,18 +433,24 @@ spec:
       app: kp-{participant}-{edr-short-id}
   template:
     spec:
+      imagePullSecrets:
+      - name: {kafka.proxy.auth.imagePullSecret}
       containers:
       - name: kafka-proxy
-        image: grepplabs/kafka-proxy:0.4.2
+        image: grepplabs/kafka-proxy:0.4.2   # kafka.proxy.auth.image when auth is enabled
         args:
           - server
-          - --bootstrap-server-mapping=<upstream>:<port>,0.0.0.0:30001,kp-{participant}-service:30001
-          - --dynamic-advertised-listener=kp-{participant}-service:30001
+          - --bootstrap-server-mapping=<upstream>:<port>,0.0.0.0:30003,<advertised>:30003
+          - --dynamic-advertised-listener=<advertised>
+          - --dynamic-sequential-min-port=30004
           [... TLS and auth configuration ...]
         ports:
-        - containerPort: 30001
+        - containerPort: 30003
           name: proxy-port
 ```
+
+`<advertised>` is `kafka.proxy.service.fqdn` (default `eona-x.org`), or `kp-{participant}-service.{namespace}` when
+that setting is empty. `30003` is the default of `kafka.proxy.base.port`.
 
 #### Service Resource Template:
 
@@ -442,41 +459,48 @@ apiVersion: v1
 kind: Service
 metadata:
   name: kp-{participant}-service  # STANDARDIZED, FIXED
+  annotations: {kafka.proxy.service.annotations}
   labels:
+    app.kubernetes.io/managed-by: kafka-proxy-k8s-manager
     app: kp-{participant}-{edr-short-id}  # Points to current deployment
     edr-id: edr--{full-uuid}
     component: kafka-proxy
     managed-by: edr-kubectl-deployer
     owner-participant: {safe-participant-id}
+    # plus any labels from kafka.proxy.service.labels
 spec:
-  type: ClusterIP
+  type: ClusterIP  # kafka.proxy.service.type
+  clusterIP: {kafka.proxy.service.clusterIP}  # only when set
   selector:
     app: kp-{participant}-{edr-short-id}  # Selector updated to match new deployment
   ports:
-  - port: 30001  # FIXED
-    targetPort: 30001
+  - port: 30003  # kafka.proxy.base.port
+    targetPort: 30003
     name: proxy-port
 ```
 
 **Service Update Mechanism**:
 - Service name never changes: `kp-consumer-service`
-- Service port never changes: `30001`
+- Service port never changes: `kafka.proxy.base.port` (default `30003`)
 - Only the **selector** changes to point to new deployment
 - Kubernetes automatically routes traffic to new pods when selector updates
 - **Result**: Seamless switchover with no DNS changes required
 
-#### Authentication Container Injection:
+#### Authentication Plugin Image:
 
-When `kafka.proxy.auth.enabled=true`, adds init container:
+When `kafka.proxy.auth.enabled=true`, there is no init container. The `kafka-proxy` container itself runs
+`kafka.proxy.auth.image` (default `kafka-proxy-oidc-auth:latest`) instead of `kafka.proxy.image`. That image ships the
+plugins as standalone executables in `/usr/local/bin/`, which the proxy calls through `--auth-local-command`:
 
 ```yaml
-initContainers:
-- name: auth-plugin
+containers:
+- name: kafka-proxy
   image: kafka-proxy-oidc-auth:latest
-  volumeMounts:
-  - name: plugin-shared
-    mountPath: /plugin
-  command: ["cp", "/app/oidc-token-verifier.so", "/plugin/"]
+  args:
+    - --auth-local-enable
+    - --auth-local-mechanism=PLAIN
+    - --auth-local-command=/usr/local/bin/oidc-token-verifier   # oidc-token-info for OAUTHBEARER
+    - --auth-local-param=--debug
 ```
 
 #### TLS Certificate Mounting:
@@ -503,7 +527,7 @@ volumeMounts:
 - `deleteProxy(String edrKey)`: Deletes deployment for specific EDR
 - `generateProxyName(String edrKey)`: Generates EDR-specific deployment name
 - `generateServiceName(String edrKey)`: Returns FIXED service name (always same)
-- `generateConsistentPort(String edrKey)`: Returns FIXED port (30001)
+- `generateConsistentPort()`: Returns `kafka.proxy.base.port` (default 30003)
 - `createDeployment(EdrProperties props)`: Generates and applies Deployment manifest
 - `createService(String edrKey, String proxyName, String serviceName)`: Generates and applies Service manifest
 - `generateProxyArgs(EdrProperties props)`: Builds kafka-proxy command arguments
@@ -518,7 +542,7 @@ volumeMounts:
 
 ### KubernetesCheckerService
 
-**Package:** `org.eclipse.edc.kafkaproxy.k8s`  
+**Package:** `org.eclipse.dse.core.kafkaproxy.service`  
 **File:** `KubernetesCheckerService.java`
 
 Monitors health and status of deployed kafka-proxy instances.
@@ -534,7 +558,7 @@ Monitors health and status of deployed kafka-proxy instances.
 #### Health Check Flow:
 
 ```
-1. List all Deployments with label: app.kubernetes.io/managed-by=kafka-proxy-manager
+1. List all Deployments with labels: managed-by=edr-kubectl-deployer, owner-participant=<safe-participant-id>
    ↓
 2. For each deployment:
    - Check replicas: available vs desired
@@ -572,54 +596,48 @@ Monitors health and status of deployed kafka-proxy instances.
 
 ### KafkaProxyOrchestrator
 
-**Package:** `org.eclipse.edc.kafkaproxy`  
+**Package:** `org.eclipse.dse.core.kafkaproxy`  
 **File:** `KafkaProxyOrchestrator.java`
 
-Main orchestration service coordinating all manager components with scheduled execution and newest-EDR selection.
+Main orchestration service coordinating all manager components with newest-EDR selection. The orchestrator does not
+schedule itself: `KafkaProxyKubernetesExtension.initialize()` creates a single-thread scheduler that calls
+`orchestrator::processQueues` with a fixed delay of `kafka.proxy.check.interval` seconds (initial delay 0).
+`KafkaProxyKubernetesExtension.shutdown()` stops that scheduler.
 
 #### Key Responsibilities:
 
-- **Discovery Scheduling**: Schedules automatic discovery at configured intervals
-- **Deployment Scheduling**: Schedules deployment/cleanup processing at configured intervals
+- **Cycle Processing**: Runs discovery, deployment, cleanup and health summary in one cycle (`processQueues()`)
 - **Newest-EDR Selection**: Implements single-proxy pattern by selecting only newest EDR
-- **Component Coordination**: Wires together discovery, queue, deployer, and checker services
+- **Component Coordination**: Uses the discovery queue, deployer, and checker services built by the extension
 - **Lock Management**: Implements file-based locking for single-instance processing
-- **Lifecycle Management**: Handles startup, shutdown, and graceful termination
 
-#### Scheduled Tasks:
+#### Scheduled Task:
 
-**Discovery Task** (every `kafka.proxy.discovery.interval` seconds):
+There is one scheduled task. `kafka.proxy.discovery.interval` is read and logged at startup, but it does not schedule
+anything.
+
+**`processQueues()`** (every `kafka.proxy.check.interval` seconds):
 ```java
-1. Acquire lock (if enabled)
-2. Call AutomaticDiscoveryQueueService.performAutomaticDiscovery()
-3. Log results
-4. Release lock
-```
-
-**Deployment Task** (every `kafka.proxy.check.interval` seconds):
-```java
-1. Acquire lock (if enabled)
-2. Read kafka_edrs_ready.txt (may contain multiple EDRs)
-3. IF multiple EDRs queued:
-   a. Call selectNewestEdr() to choose by creation timestamp
-   b. Mark older EDRs as processed (prevent requeue)
-   c. Deploy ONLY newest EDR
-4. ELSE (single EDR):
-   a. Deploy that EDR
-5. For each deployment:
-   - Call KubernetesDeployerService.deployProxy()
-   - Update deployment status file
-6. Read kafka_edrs_cleanup.txt
-7. For each EDR in cleanup queue:
-   - Call KubernetesDeployerService.deleteProxy()
-   - Update cleanup status file
-8. Call KubernetesCheckerService.checkProxyHealth()
-9. Release lock
+1. Acquire lock /tmp/kubectl-deployer.lock (always on); skip the cycle if it is held
+2. Check Kubernetes connection and shared directory; skip the cycle on failure
+3. processDeploymentQueue():
+   a. AutomaticDiscoveryQueueService.processDeploymentQueue() runs discovery
+      (performAutomaticDiscovery()), then reads kafka_edrs_ready.txt
+   b. IF multiple EDRs queued: selectNewestEdr() by creation timestamp,
+      mark older EDRs as processed, deploy ONLY the newest EDR
+   c. ELSE: deploy that EDR
+   d. processDeploymentEntry(): deployProxy(), then update deployment status file
+4. processCleanupQueue(): read kafka_edrs_cleanup.txt, deleteProxy() for each entry,
+   update cleanup status file
+5. logHealthSummary(): KubernetesCheckerService.getManagedProxyCount() and getFailedDeployments()
+6. Release lock
 ```
 
 #### Lock Management:
 
-Prevents multiple manager instances from processing simultaneously:
+Prevents multiple manager instances from processing simultaneously. The lock is always enabled and its path is
+hardcoded to `/tmp/kubectl-deployer.lock` in the `KafkaProxyOrchestrator` constructor. A lock file older than
+5 minutes is treated as stale and deleted. Simplified view of the private `LockManager` class:
 
 ```java
 class LockManager {
@@ -642,9 +660,7 @@ class LockManager {
 
 #### Key Methods:
 
-- `start()`: Initializes scheduled tasks and starts orchestration
-- `stop()`: Gracefully shuts down scheduled tasks
-- `processQueues()`: Main entry point for deployment/cleanup cycle
+- `processQueues()`: Main entry point for the cycle (the only public method; there is no `start()` or `stop()`)
 - `processDeploymentQueue()`: Processes deployment queue with newest-EDR selection
 - `selectNewestEdr(List<EdrQueueEntry>)`: Selects newest EDR by timestamp
 - `getEdrCreationTimestamp(String edrKey)`: Retrieves creation timestamp from Vault
@@ -654,10 +670,8 @@ class LockManager {
 #### Configuration:
 
 - All component configuration (vault, kubernetes, auth, TLS)
-- `kafka.proxy.enable.lock`: Enable/disable locking
-- `kafka.proxy.lock.file.path`: Lock file location
-- `kafka.proxy.discovery.interval`: How often to run discovery
-- `kafka.proxy.check.interval`: How often to run deployment/cleanup
+- `kafka.proxy.check.interval`: How often to run the cycle (discovery, deployment, cleanup)
+- The lock has no configuration: it is always on, at `/tmp/kubectl-deployer.lock`
 
 ## Cross-Consumer Isolation and Participant Ownership
 
@@ -671,8 +685,9 @@ Each deployed proxy is tagged with participant ownership labels:
 metadata:
   labels:
     owner-participant: consumer-example-com    # Safe participant ID
-    owner-participant-full: did:web:consumer.example.com  # Full participant ID
-    app.kubernetes.io/managed-by: kafka-proxy-manager
+    owner-participant-full: did-web-consumer.example.com  # Full participant ID, made label-safe
+    app.kubernetes.io/managed-by: kafka-proxy-k8s-manager
+    managed-by: edr-kubectl-deployer
 ```
 
 ### Participant ID Configuration
@@ -691,9 +706,11 @@ DID format participant IDs are converted to Kubernetes-safe identifiers:
 
 ### Proxy Naming Convention
 
-Proxies are named using participant-based prefixes:
-- **Format**: `kafka-proxy-{participantId}-{edrKey}`
-- **Example**: `kafka-proxy-consumer-example-com-edr--12345678`
+Proxies are named using participant-based prefixes (`generateProxyName` in `KubernetesDeployerService`):
+- **Format**: `kp-%s-%s`, that is `kp-{safeParticipantId}-{edrKey without the edr-- prefix}`, lowercased
+- **Example**: `kp-consumer-example-com-12345678`
+- Names longer than the Kubernetes limit are truncated, or use a hash of the participant ID
+- Related resources follow the same pattern: `kp-{participant}-service`, `kp-%s-%s-secret`, `kp-%s-%s-ca`
 
 ### Isolation Benefits
 
@@ -723,6 +740,16 @@ The checker service filters operations by participant ownership:
 
 The Kafka Proxy Kubernetes Manager is configured through the `configuration.properties` file, which is mounted via ConfigMap. The EDC runtime loads this file using the `EDC_FS_CONFIG` environment variable.
 
+Source files: every `kafka.proxy.*` key below is declared in
+`src/main/java/org/eclipse/dse/core/kafkaproxy/config/KafkaProxyConfig.java` and read (with its default) in
+`src/main/java/org/eclipse/dse/core/kafkaproxy/KafkaProxyKubernetesExtension.java`, unless the row says otherwise.
+The `edc.*` and `web.http.*` keys are standard EDC runtime settings.
+
+> **Note**: `launchers/kafka-proxy-k8s-manager/kafka-proxy-k8s-manager-base/src/main/resources/application.properties`
+> still sets keys that the code does not read: `kafka.proxy.enable.lock`, `kafka.proxy.lock.file.path` and the
+> `kafka.proxy.oauth2.*` keys (`enable`, `tenant-id`, `client-id`, `static-users`, `plugin-image`). Setting them has no
+> effect.
+
 ### Complete Configuration Variables
 
 #### Vault Configuration
@@ -732,8 +759,10 @@ The Kafka Proxy Kubernetes Manager is configured through the `configuration.prop
 | `kafka.proxy.vault.addr` | String | `http://vault:8200` | HashiCorp Vault server address. Used to connect to Vault API for EDR discovery and retrieval. Should include protocol (http/https) and port. |
 | `kafka.proxy.vault.token` | String | `root` | Vault authentication token. Must have read permissions on `secret/data/*` and `secret/metadata/*`, plus update permission on `secret/metadata/*` for custom_metadata tagging. **Sensitive - protect in production!** |
 | `kafka.proxy.vault.folder` | String | `""` (empty) | Vault folder for organizing EDR secrets. If empty, reads from `secret/edr--*`. If set to "consumer", reads from `secret/consumer/edr--*`. Enables multi-tenant deployments where different participants have separate vault folders. |
-| `kafka.proxy.discovery.interval` | Integer | `10` | Discovery cycle interval in seconds. How often the service scans Vault for new/changed EDRs. Lower values = faster discovery but more Vault API calls. Recommended: 10-60 seconds. |
-| `kafka.proxy.edr.prefix` | String | `edr--` | Prefix for EDR keys in Vault. Only secrets starting with this prefix are considered for discovery. Standard EDC format uses `edr--<uuid>`. |
+| `kafka.proxy.discovery.interval` | Integer | `10` | Read and logged at startup only. It has no effect: discovery runs at the start of each `kafka.proxy.check.interval` cycle. |
+
+The EDR key prefix is hardcoded to `edr--`. `KafkaProxyConfig.EDR_PREFIX` (`kafka.proxy.edr.prefix`) is declared but
+never read.
 
 **Example Vault Configuration:**
 ```properties
@@ -741,8 +770,6 @@ The Kafka Proxy Kubernetes Manager is configured through the `configuration.prop
 kafka.proxy.vault.addr=http://consumer-vault:8200
 kafka.proxy.vault.token=hvs.CAES...
 kafka.proxy.vault.folder=consumer
-kafka.proxy.discovery.interval=10
-kafka.proxy.edr.prefix=edr--
 ```
 
 #### Kubernetes Configuration
@@ -752,13 +779,24 @@ kafka.proxy.edr.prefix=edr--
 | `kafka.proxy.namespace` | String | `default` | Kubernetes namespace where proxy deployments and services are created. Manager must have RBAC permissions in this namespace. |
 | `kafka.proxy.image` | String | `grepplabs/kafka-proxy:0.4.2` | Base kafka-proxy Docker image. Use official image for basic functionality or custom image with authentication plugins. |
 | `kafka.proxy.shared.dir` | String | `/shared` | Shared directory for queue files. Must be mounted as PersistentVolume when running multiple manager instances. Contains deployment/cleanup queues and lock files. |
-| `kafka.proxy.check.interval` | Integer | `15` | Deployment/cleanup processing interval in seconds. How often the service processes queued EDRs and performs deployments/cleanups. Recommended: 15-30 seconds. |
-| `kafka.proxy.enable.lock` | Boolean | `true` | Enable file-based locking for single-instance processing. Prevents multiple manager instances from processing the same EDRs simultaneously. Disable only for testing single-instance deployments. |
-| `kafka.proxy.lock.file.path` | String | `/tmp/kubectl-deployer.lock` | Path to lock file. Must be in a directory writable by the service. Lock is automatically released after 5 minutes if process crashes. |
-| `kafka.proxy.kubeconfig.path` | String | N/A (optional) | Path to kubeconfig file for external cluster access. If not set, uses in-cluster ServiceAccount authentication (recommended for pod deployments). |
-| `kafka.proxy.participant.id` | String | N/A (optional) | Participant identifier for proxy ownership isolation. Used to prevent cross-consumer proxy deletion by ensuring each participant only manages their own proxies. If not set, falls back to `edc.participant.id` environment variable. Critical for multi-tenant deployments. |
-| `kafka.proxy.base.port` | Integer | `30001` | Base port for Kafka proxy service. This is the bootstrap port that clients connect to. |
-| `kafka.proxy.max.broker.ports` | Integer | `20` | Maximum number of broker ports to expose for multi-broker Kafka clusters. The proxy exposes sequential ports starting from `baseProxyPort+1` up to `baseProxyPort+maxBrokerPorts` to handle individual broker connections. Set this to at least the number of brokers in your largest Kafka cluster. Default of 20 supports clusters with up to 20 brokers. |
+| `kafka.proxy.check.interval` | Integer | `15` | Cycle interval in seconds (fixed delay). Each cycle runs discovery, deployment, cleanup and the health summary. Recommended: 15-30 seconds. |
+| `kafka.proxy.participant.id` | String | `edc.participant.id`, else `default-participant` | Participant identifier for proxy ownership isolation. Used to prevent cross-consumer proxy deletion by ensuring each participant only manages their own proxies. Critical for multi-tenant deployments. |
+| `kafka.proxy.base.port` | Integer | `30003` | Base port for Kafka proxy service. This is the bootstrap port that clients connect to. It is the same for every EDR, but configurable. `base.port + max.broker.ports` must not exceed 65535, or startup fails. |
+| `kafka.proxy.max.broker.ports` | Integer | `20` | Maximum number of broker ports to expose for multi-broker Kafka clusters. The proxy exposes sequential ports starting from `baseProxyPort+1` up to `baseProxyPort+maxBrokerPorts` to handle individual broker connections. Values above 20 are capped at 20; values of 0 or less fall back to 20. |
+| `kafka.proxy.pod.labels` | String | `""` | Extra labels added to the proxy Deployment and pods. Comma-separated `key=value` pairs, for example `env=prod,team=platform`. |
+| `kafka.proxy.service.clusterIP` | String | not set | Fixed ClusterIP for the proxy Service. Applied only when set and non-empty. |
+| `kafka.proxy.service.enabled` | Boolean | `false` | Read and logged at startup only. It is not passed to the deployer: the Service is always created. |
+| `kafka.proxy.service.type` | String | `ClusterIP` | Kubernetes Service type of the proxy Service. |
+| `kafka.proxy.service.annotations` | String | `""` | Annotations for the proxy Service. Either `key: value` lines (YAML-like, also split on commas) or comma-separated `key=value` pairs. |
+| `kafka.proxy.service.labels` | String | `""` | Extra labels for the proxy Service. Comma-separated `key=value` pairs. |
+| `kafka.proxy.service.fqdn` | String | `eona-x.org` | Address advertised to clients in `--bootstrap-server-mapping` and `--dynamic-advertised-listener`. When empty, `kp-{participant}-service.{namespace}` is advertised. |
+
+Kubernetes client: the code creates `new DefaultKubernetesClient()` (fabric8 auto-configuration, in-cluster
+ServiceAccount when running in a pod). `KafkaProxyConfig.KUBECONFIG_PATH` (`kafka.proxy.kubeconfig.path`) is declared
+but never read.
+
+Lock: there is no lock setting. The lock is always on and its path is hardcoded to `/tmp/kubectl-deployer.lock`
+(`KafkaProxyOrchestrator.java`). A lock file older than 5 minutes is treated as stale.
 
 **Example Kubernetes Configuration:**
 ```properties
@@ -766,11 +804,11 @@ kafka.proxy.namespace=default
 kafka.proxy.image=grepplabs/kafka-proxy:0.4.2
 kafka.proxy.shared.dir=/shared
 kafka.proxy.check.interval=15
-kafka.proxy.enable.lock=true
-kafka.proxy.lock.file.path=/tmp/kubectl-deployer.lock
 kafka.proxy.participant.id=did:web:consumer.example.com
-kafka.proxy.base.port=30001
+kafka.proxy.base.port=30003
 kafka.proxy.max.broker.ports=20
+kafka.proxy.service.type=ClusterIP
+kafka.proxy.service.fqdn=kp-consumer-service.default
 ```
 
 #### Downstream Authentication Configuration
@@ -784,13 +822,13 @@ These settings configure how **clients authenticate to the proxy's listener port
 | `kafka.proxy.auth.client.id` | String | N/A | Application client ID registered in oidc ID. Used to validate JWT audience claim. Format: UUID . |
 | `kafka.proxy.auth.static.users` | String | `""` | Static users for fallback authentication. Format: `username1:password1,username2:password2`. **Only works with PLAIN mechanism.** Example: `admin:admin-secret`. **Sensitive - for testing only!** |
 | `kafka.proxy.auth.image` | String | `kafka-proxy-oidc-auth:latest` | Custom Docker image with authentication plugins. Must contain `oidc-token-verifier` (for PLAIN) or `oidc-token-info` (for OAUTHBEARER) plugins. See [Authentication Plugin Image](#authentication-plugin-image). |
+| `kafka.proxy.auth.imagePullSecret` | String | `""` | Name of the image pull secret set on the proxy pod (`imagePullSecrets`). |
 
 **Example Authentication Configuration:**
 ```properties
 # Enable JWT-over-PLAIN authentication
 kafka.proxy.auth.enabled=true
 kafka.proxy.auth.mechanism=PLAIN
-kafka.proxy.auth.tenant.id=<your-tenant-id>
 kafka.proxy.auth.client.id=<your-client-id>
 kafka.proxy.auth.static.users=admin:admin-secret
 kafka.proxy.auth.image=localhost/kafka-proxy-oidc-auth:latest
@@ -850,8 +888,6 @@ Complete `configuration.properties` template:
 kafka.proxy.vault.addr=http://consumer-vault:8200
 kafka.proxy.vault.token=<vault-token>
 kafka.proxy.vault.folder=consumer
-kafka.proxy.discovery.interval=10
-kafka.proxy.edr.prefix=edr--
 
 # ============================================
 # Kubernetes Configuration
@@ -860,11 +896,14 @@ kafka.proxy.namespace=default
 kafka.proxy.image=grepplabs/kafka-proxy:0.4.2
 kafka.proxy.shared.dir=/shared
 kafka.proxy.check.interval=15
-kafka.proxy.enable.lock=true
-kafka.proxy.lock.file.path=/tmp/kubectl-deployer.lock
 kafka.proxy.participant.id=did:web:consumer.example.com
-kafka.proxy.base.port=30001
+kafka.proxy.base.port=30003
 kafka.proxy.max.broker.ports=20
+kafka.proxy.pod.labels=
+kafka.proxy.service.type=ClusterIP
+kafka.proxy.service.annotations=
+kafka.proxy.service.labels=
+kafka.proxy.service.fqdn=eona-x.org
 
 # ============================================
 # Downstream Authentication
@@ -874,6 +913,7 @@ kafka.proxy.auth.mechanism=PLAIN
 kafka.proxy.auth.client.id=<client-id>
 kafka.proxy.auth.static.users=admin:admin-secret
 kafka.proxy.auth.image=localhost/kafka-proxy-oidc-auth:latest
+kafka.proxy.auth.imagePullSecret=
 
 # ============================================
 # TLS Listener Configuration
@@ -1000,15 +1040,17 @@ Uses the `oidc-token-info` plugin:
 
 ### Authentication Plugin Image
 
-The authentication plugins must be available as a custom kafka-proxy image:
+The authentication plugins must be available as a custom kafka-proxy image. The plugins are standalone executables
+(Go binaries), not `.so` files. `plugins/kafka-proxy-auth/Dockerfile` copies them into `/usr/local/bin/`:
 
-```dockerfile
-# Example structure
+```
+# Example structure (based on grepplabs/kafka-proxy:0.4.3-all)
 kafka-proxy-oidc-auth:latest
 ├── kafka-proxy (binary)
-├── plugin/
-│   ├── oidc-token-verifier.so    # For PLAIN mechanism
-│   └── oidc-token-info.so        # For OAUTHBEARER mechanism
+└── /usr/local/bin/
+    ├── oidc-token-verifier    # For PLAIN mechanism (--auth-local-command)
+    ├── oidc-token-info        # For OAUTHBEARER mechanism (--auth-local-command)
+    └── oidc-token-provider    # For upstream OAUTHBEARER (--sasl-plugin-command)
 ```
 
 Build and load this image to your Kubernetes cluster, then configure:
@@ -1023,7 +1065,7 @@ kafka.proxy.auth.image=localhost/kafka-proxy-oidc-auth:latest
 │  Kafka Proxy K8s Manager (Automatic Discovery)              │
 │  ┌────────────────┐      ┌──────────────────┐              │
 │  │ Discovery Loop │─────▶│ VaultDiscovery   │              │
-│  │  (10s cycle)   │      │     Service      │              │
+│  │  (15s cycle)   │      │     Service      │              │
 │  └────────────────┘      └──────────────────┘              │
 │                                    │                         │
 │                                    ▼                         │
@@ -1046,12 +1088,12 @@ kafka.proxy.auth.image=localhost/kafka-proxy-oidc-auth:latest
                     ┌─────────────────────────────────┐
                     │  Kubernetes Cluster             │
                     │  ┌───────────────────────────┐  │
-                    │  │ kafka-proxy-edr--<id-1>   │  │
-                    │  │  + oidc-auth (optional)  │  │
+                    │  │ kp-<participant>-<id>     │  │
+                    │  │  + oidc-auth, TLS (opt.)  │  │
                     │  └───────────────────────────┘  │
                     │  ┌───────────────────────────┐  │
-                    │  │ kafka-proxy-edr--<id-2>   │  │
-                    │  │  + TLS (optional)         │  │
+                    │  │ kp-<participant>-service  │  │
+                    │  │  (Service, fixed name)    │  │
                     │  └───────────────────────────┘  │
                     └─────────────────────────────────┘
 ```
@@ -1162,3 +1204,24 @@ Response: {
 1. **Check kp pod status** : 'kcat -L -b <kp-consumer pod name with service> -L -X security.protocol=SASL_PLAINTEXT -X sasl.mechanism=PLAIN -X sasl.username=admin -X sasl.password=admin-secret' 
 2. **Provider message publishing** : 'kcat -b  <broker-pod> \ -t tst-topic \ -P \ -X security.protocol=PLAINTEXT'
 3. **Consumer message consumption** : 'kcat -b <kp-consumer pod>  \ -t tst-topic \ -C \ -o beginning \ -X security.protocol=SASL_PLAINTEXT \ -X sasl.mechanism=PLAIN \ -X sasl.username=admin \ -X sasl.password=admin-secret'
+
+## Tests
+
+Unit tests live in `src/test/java`, in two package trees:
+
+- `org/eclipse/dse/core/kafkaproxy/`: `KafkaProxyKubernetesExtensionTest`, `service/KubernetesDeployerServiceTest`,
+  `service/VaultServiceJaasTest`
+- `org/eclipse/edc/core/kafkaproxy/service/`: `AutomaticDiscoveryQueueServiceTest`, `EdrPropertiesTest`,
+  `FileQueueServiceTest`, `VaultDiscoveryServiceTest`
+
+Run them with:
+
+```bash
+./gradlew :core:kafka-proxy-k8s-manager-core:test
+```
+
+## References
+
+- [Kafka Proxy Auth Plugins](../../plugins/kafka-proxy-auth/README.md): the `oidc-token-verifier`,
+  `oidc-token-info` and `oidc-token-provider` executables used when `kafka.proxy.auth.enabled=true`
+- Launcher: `launchers/kafka-proxy-k8s-manager/kafka-proxy-k8s-manager-base`

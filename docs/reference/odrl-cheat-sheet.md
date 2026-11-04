@@ -128,4 +128,45 @@ Policy → Rule (permission | prohibition | obligation)
 
 ---
 
+## In this dataspace
+
+The sections above describe generic ODRL 2.2. A connector of this dataspace accepts a much smaller
+set. The DSE terms are specified in
+[extensions/common/policies/README.md](../../extensions/common/policies/README.md).
+
+### Actions
+
+| Action | Status | Source |
+|--------|--------|--------|
+| `odrl:use` | Bound to the catalog, negotiation, transfer and catalog-discovery scopes. | `PolicyEvaluationExtension.java` |
+| `odrl:transfer`, `odrl:share`, `odrl:distribute` | Bound to the same four scopes. | `PolicyEvaluationExtension.java` (`ADDITIONAL_ODRL_ACTIONS`) |
+| `odrl:reviewPolicy` | Declared only: bound to the scope `eox.profile.declared`, never evaluated. | `PolicyEvaluationExtension.java` |
+
+### Validation of unbound terms
+
+When `edc.policy.validation.enabled` is `true` (the default, upstream `ControlPlaneServicesExtension`),
+creating or updating a policy definition fails for any action or left operand that is not bound to a
+scope (`action '...' is not bound to any scopes`, `leftOperand '...' is not bound to any scopes`,
+upstream `PolicyValidator`). The other generic actions (`play`, `print`, ...) and the generic left
+operands (`spatial`, `dateTime`, `purpose`, ...) listed above are not bound, so they are rejected.
+Upstream EDC also binds its own left operand `edc:inForceDate` (`ContractExpiryCheckFunction`).
+
+### Left operands
+
+DSE left operands use the `eox-policy:` prefix:
+
+| Left operand | Operators | Scopes |
+|--------------|-----------|--------|
+| `eox-policy:Membership` | Right operand must be the literal `"active"`; the operator is not checked. Passes when the participant holds any `MembershipCredential`. | catalog, negotiation, transfer, catalog discovery |
+| `eox-policy:GenericClaim.$.<CredentialType>.<path>` | `eq`, `neq`, `isPartOf` (`IN`), `hasPart`, `isNoneOf` | negotiation, transfer |
+| `eox-policy:RestrictedDiscoveryClaim.$.<CredentialType>.<path>` | `eq`, `neq`, `isPartOf` (`IN`), `hasPart`, `isNoneOf` | catalog discovery, negotiation, transfer |
+| `eox-policy:acceptedTerms` | `eq` only, with an `http(s)` or `urn:` IRI as plain-string right operand. Declared only, never evaluated. | `eox.profile.declared` |
+
+The operators of `GenericClaim` are the `SUPPORTED_OPERATORS` of `JsonPathCredentialConstraintFunction`
+(`EQ`, `NEQ`, `IN`, `HAS_PART`, `IS_NONE_OF`); `CatalogDiscoveryConstraintFunction` supports the same
+list. The other ODRL operators (`lt`, `gt`, `isA`, `isAllOf`, `isAnyOf`, ...) are reported as
+unsupported.
+
+---
+
 *W3C Recommendation — ODRL 2.2 — https://www.w3.org/TR/odrl-model/*

@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Provides the participant context services of a single-participant runtime (control-plane, data-plane)
-and seeds the runtime's own HashiCorp Vault configuration into the private entries of its participant
+Provides the participant context services of a single-participant runtime (a runtime that never
+creates a participant context itself) and seeds the runtime's own HashiCorp Vault configuration into the private entries of its participant
 context.
 
 It replaces the upstream `SingleParticipantContextDefaultServicesExtension` (module
@@ -30,8 +30,12 @@ set. It uses fixed values: `secretPath` `/v1/secret`, `healthCheckPath` `/v1/sys
 `renewBuffer` 30. `folderPath` is added when `edc.vault.hashicorp.folder` is not blank; without it the
 per-participant client reads secrets at the KV root.
 
-Used by the control-plane (through its base), data-plane, issuer-service, telemetry and federated-catalog
-bases.
+Used as `runtimeOnly` by these launcher bases: `control-plane-base`, `data-plane-base`,
+`issuer-service-base`, `telemetry-agent-base`, `telemetry-service-base`, `telemetry-storage-base`,
+`telemetry-csv-manager-base`, `federated-catalog-base` and `federated-catalog-filter-base`. The
+identity-hub does not use it: it creates its participant through
+`ParticipantContextService.createParticipantContext()`, which calls `save()` on this read-only store
+(see `launchers/identity-hub/identity-hub-base/build.gradle.kts`).
 
 ## Configuration
 

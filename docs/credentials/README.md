@@ -24,15 +24,21 @@ Source: `spi/issuer-service-spi/src/main/java/org/eclipse/dse/spi/issuerservice/
 
 | Module | Role | Launcher |
 |--------|------|----------|
-| `spi/issuer-service-spi` | Attestation records and store interfaces | Issuer service |
-| `extensions/issuer-service/membership-attestation-api` | Membership attestation REST API, in-memory default store | `launchers/issuer-service/issuer-service-base` |
-| `extensions/issuer-service/membership-attestation-store-sql` | PostgreSQL store for `membership_attestation` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault` |
-| `extensions/issuer-service/domain-attestation-api` | Domain attestation REST API, `authorized.domain.issuance` check, in-memory default store | `launchers/issuer-service/issuer-service-base` |
-| `extensions/issuer-service/domain-attestation-store-sql` | PostgreSQL store for `domain_attestation` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault` |
-| `extensions/issuer-service/issuer-service-migration` | Flyway migrations, including both attestation tables | Issuer service |
+| [`spi/issuer-service-spi`](../../spi/issuer-service-spi/README.md) | Attestation records and store interfaces | Issuer service |
+| [`extensions/issuer-service/membership-attestation-api`](../../extensions/issuer-service/membership-attestation-api/README.md) | Membership attestation REST API, in-memory default store | `launchers/issuer-service/issuer-service-base` |
+| [`extensions/issuer-service/membership-attestation-store-sql`](../../extensions/issuer-service/membership-attestation-store-sql/README.md) | PostgreSQL store for `membership_attestation` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault` |
+| [`extensions/issuer-service/domain-attestation-api`](../../extensions/issuer-service/domain-attestation-api/README.md) | Domain attestation REST API, `authorized.domain.issuance` check, in-memory default store | `launchers/issuer-service/issuer-service-base` |
+| [`extensions/issuer-service/domain-attestation-store-sql`](../../extensions/issuer-service/domain-attestation-store-sql/README.md) | PostgreSQL store for `domain_attestation` | `launchers/issuer-service/issuer-service-postgresql-hashicorpvault` |
+| [`extensions/issuer-service/issuer-service-migration`](../../extensions/issuer-service/issuer-service-migration/README.md) | Flyway migrations, including both attestation tables | Issuer service |
 | [`extensions/common/policies`](../../extensions/common/policies/README.md) | Constraint functions that read the VCs, default-deny pre-validator, scope patch | Control plane, federated catalog, federated catalog filter, telemetry agent, telemetry service |
 | `extensions/federated-catalog/filter` | Authority-side catalog filter: evaluates offers against the caller's VCs | `launchers/federated-catalog-filter/federated-catalog-filter-base` |
 | `extensions/control-plane/control-plane-federated-catalog-filter` | Participant-side client of the catalog filter | `launchers/control-plane/control-plane-base` |
+| `spi/federated-catalog-filter-spi` | `FilterRequest` and `FilterConstants`; an `api` dependency of `control-plane-federated-catalog-filter` and `extensions/common/policies` (the filter gets it through `policies`) | Control plane, federated catalog filter |
+
+Domain README of the issuer modules: [extensions/issuer-service/README.md](../../extensions/issuer-service/README.md).
+`extensions/federated-catalog/filter`, `extensions/control-plane/control-plane-federated-catalog-filter` and
+`spi/federated-catalog-filter-spi` have no README yet. The catalog filter runtimes are in
+`launchers/federated-catalog-filter` (`federated-catalog-filter-base`, `federated-catalog-filter-postgresql-hashicorpvault`).
 
 The issuer service does not issue a VC from the REST call. The REST API only writes an attestation row. The issuance
 engine reads that row later, when the holder requests the credential. See
@@ -47,7 +53,7 @@ Migrations: [issuer-service-migration](../../extensions/issuer-service/issuer-se
 | `authorized.domain.issuance` | none (`required = false`) | The single domain this issuer may attest. Create and update calls are rejected when it is empty or differs from the request's `domain`. Read at startup. | `extensions/issuer-service/domain-attestation-api/src/main/java/org/eclipse/edc/issuerservice/DomainIssuerServiceCoreExtension.java` |
 | `edc.sql.store.domain.datasource` | `DataSourceRegistry.DEFAULT_DATASOURCE` | Datasource of the SQL domain attestation store | `extensions/issuer-service/domain-attestation-store-sql/src/main/java/org/eclipse/dse/issuerservice/store/sql/SqlDomainAttestationStoreExtension.java` |
 | `edc.sql.store.membership.datasource` | `DataSourceRegistry.DEFAULT_DATASOURCE` | Datasource of the SQL membership attestation store | `extensions/issuer-service/membership-attestation-store-sql/src/main/java/org/eclipse/dse/issuerservice/store/sql/SqlMembershipAttestationStoreExtension.java` |
-| `dse.authority.did` | none (required) | Authority DID. Both catalog filter sides resolve the catalog filter URL from it. | `extensions/federated-catalog/filter/src/main/java/org/eclipse/edc/VcCatalogFilterExtension.java`, `extensions/control-plane/control-plane-federated-catalog-filter/src/main/java/org/eclipse/edc/dse/controlplane/catalog/FederatedCatalogFilteringExtension.java` |
+| `dse.authority.did` | none (required) | Authority DID, resolved to a URL through a DID document service entry. The participant side (`AuthorityCatalogDidResolver`) reads service type `FederatedCatalogFilterService`, the catalog filter URL. The authority side (`AuthorityCatalogFilterDidResolver`) reads service type `FederatedCatalogService`, the federated catalog URL. | `extensions/federated-catalog/filter/src/main/java/org/eclipse/edc/VcCatalogFilterExtension.java`, `extensions/control-plane/control-plane-federated-catalog-filter/src/main/java/org/eclipse/edc/dse/controlplane/catalog/FederatedCatalogFilteringExtension.java` |
 | `web.http.catalog.port` | `8383` | Port of the catalog filter API context | `extensions/federated-catalog/filter/src/main/java/org/eclipse/edc/VcCatalogFilterExtension.java` |
 | `web.http.catalog.path` | `/api/catalogfilter` | Path of the catalog filter API context | `extensions/federated-catalog/filter/src/main/java/org/eclipse/edc/VcCatalogFilterExtension.java` |
 
@@ -121,8 +127,8 @@ every offer against the participant's VCs and returns only the passing offers. D
 - Changing `authorized.domain.issuance` requires an issuer service restart.
 - One issuer instance attests one domain. Several domains need several issuer instances (`TODO: confirm` the
   deployment topology).
-- A domain attestation create or update with a non-authorized domain throws `NotAuthorizedException`. HTTP status as
-  mapped by EDC: `TODO: confirm` (403 expected).
+- A domain attestation create or update with a non-authorized domain throws `NotAuthorizedException`, which EDC maps
+  to HTTP `403` (`EdcApiExceptionMapper` in Connector `jersey-core`).
 - A participant that sees an empty federated catalog: check that it presents a `MembershipCredential` and that its
   `membershipType` is `FullMember` or explicitly allowed (see the default-deny rule above).
 

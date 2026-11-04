@@ -2,7 +2,16 @@
 
 End-to-end tests (`EndToEndTest` tag) against a real dataspace deployment — Lourmel playground VM by default. They are **replayable**: a run cleans up after itself, so the suite can be rerun against the same VM without destroying and redeploying it.
 
+Two Gradle modules:
+
+- `system-tests/runner`: the test suite (`LocalEndToEndTests`, `AbstractEndToEndTests`, ...).
+- `system-tests/backend-service-provider`: a small EDC extension with its `Dockerfile`
+  (`ProviderBackendApiController`, `ProviderOauth2TokenController`) that plays the provider's backend data source.
+
 ## 0. Prerequisites
+
+The `infrastructure/scripts/lourmel/...` paths below are not in this repository (TODO: confirm which repository holds
+them).
 
 - VPN WireGuard access to the Lourmel playground (`infrastructure/scripts/lourmel/VPN-WIREGUARD.md`).
 - SSH access to the target VM (`ubuntu@<vm-ip>`) — the DB reset between runs goes through SSH + `kubectl exec` on the VM itself, not a local port-forward.
@@ -19,7 +28,10 @@ Two required system properties (or the matching env var — `CLUSTER_HOSTNAME`, 
 Optional:
 
 - `-Dssh.user=<user>` (default `ubuntu`) — SSH user for the DB reset.
-- `-Dkubectl.context=<context-name>` + `KUBECONFIG=<path>` — only needed for the two Kafka tests, see below. Everything else in the suite never touches your local kubectl config.
+- `-Dkubectl.context=<context-name>` (default `kind-dse-cluster`) + `KUBECONFIG=<path>`: only needed for `transfer_kafka_stream()`, which is currently `@Disabled` (see "Known limitations"). Everything else in the suite never touches your local kubectl config, so neither is needed today.
+- `-Dcluster.hostsFile=<path>` (CI only): a hosts(5) file passed to the test JVM as `jdk.net.hosts.file`, to resolve `cluster.hostname` without DNS (`system-tests/runner/build.gradle.kts`).
+
+Tests tagged `known-limitation` are always excluded (`system-tests/runner/build.gradle.kts`), e.g. the #971 test in `LocalEndToEndTests`.
 
 ## 2. Run the tests
 
@@ -35,7 +47,7 @@ KUBECONFIG=~/.kube/<context-name>.yaml ./gradlew :system-tests:runner:cleanTest 
   --console=plain 2>&1 | tee /tmp/e2e-run-$(date +%H%M).log
 ```
 
-*(Note: `KUBECONFIG` and `-Dkubectl.context` are required for the Kafka tests — see section "Kafka tests" below for how to set up this scoped context. `:system-tests:runner:cleanTest` forces a clean rerun instead of Gradle reusing cached UP-TO-DATE test results).*
+*(Note: `KUBECONFIG` and `-Dkubectl.context` are only used by `transfer_kafka_stream()`, currently `@Disabled`; keep them for when it is re-enabled. See section "Kafka tests" below for how to set up this scoped context. `:system-tests:runner:cleanTest` forces a clean rerun instead of Gradle reusing cached UP-TO-DATE test results).*
 
 No port-forward needed.
 
@@ -54,14 +66,14 @@ If the DB ever ends up in a state this doesn't cover (e.g. a schema-level issue,
 
 ## 4. Known limitations
 
-- **Kafka stream test (`transfer_kafka_stream()`) is currently `@Disabled`.** It targets the real dse Kafka proxy (`kafka-proxy-k8s-manager-core`, dynamically provisioned per transfer on `proxy-provider:30001`, `SASL_SSL`/`PLAIN`, TLS), which isn't deployed on Lourmel playgrounds — tracked separately in #788. Re-enable once that proxy is wired up there. `transfer_kafka_stream_oauth()`, despite its name, never actually calls Kafka and passes normally once `kubectl.context` is set correctly (see below).
+- **Kafka stream test (`transfer_kafka_stream()`) is currently `@Disabled`.** It targets the real dse Kafka proxy (`kafka-proxy-k8s-manager-core`, dynamically provisioned per transfer on `proxy-provider:30001`, `SASL_SSL`/`PLAIN`, TLS), which isn't deployed on Lourmel playgrounds — tracked separately in #788. Re-enable once that proxy is wired up there. `transfer_kafka_stream_oauth()`, despite its name, never actually calls Kafka nor `kubectl`: it negotiates, starts and finishes a transfer, and passes without any kubectl setup.
 - **`createAsset` (and other provisioning calls) occasionally stall for several minutes before the response comes back.** Root cause not identified — confirmed not to be Jetty thread-pool exhaustion, cause otherwise unknown, intermittent. Retries now actually absorb this: two suite-side bugs used to defeat them (`withRetry()` wasn't catching the checked `SocketTimeoutException` this stall surfaces as, nor RestAssured's `AssertionError` on a bad status code; and a retry landing after a stall that had actually completed server-side used to hit a `409` and fail hard instead of being treated as success). A stall by itself is no longer expected to fail the run, just to add retry time.
 - **`TransferTest` negotiation occasionally stalls in `REQUESTED`/`REQUESTING`/`VERIFIED` instead of reaching `FINALIZED` within the timeout.** Two confirmed upstream EDC bugs (not `dse` code, no fix in this suite's scope): a DCP token-validation timeout (STS/VP resolution) on an inbound DSP message, and a lease race condition on `ContractNegotiation` rows (`SqlContractNegotiationStore`). Intermittent, moves between different tests on each run rather than always hitting the same one; just retry. See ticket #684 for details on the root-cause analysis.
 - **`ReportTest` needs `participant_id` seeded** (prerequisites above) — without it, `POST /telemetry-events` fails with a `400` (foreign key violation), not a clear "you forgot a setup step" error.
 
 ## Kafka tests: setting up a kubectl context for your VM
 
-`transfer_kafka_stream()`'s pod discovery (`kubectl exec` into a `kafkacat-*` pod) shells out to `kubectl` **locally, on the machine running Gradle** — unlike the rest of the suite, it does not go through SSH. Without a kubectl context pointing at your VM, `kubectl --context <KUBECTL_CONTEXT>` silently falls back to whatever local context you have configured (a stale local cluster, if any) instead of failing — producing a misleading result rather than a clear one.
+`transfer_kafka_stream()` (currently `@Disabled`) shells out to `kubectl` **locally, on the machine running Gradle**. Unlike the rest of the suite, it does not go through SSH. Pod discovery (`kubectl --context <kubectl.context> get pods`, in `LocalEndToEndTests.discoverPodName`) passes the context, but the `kubectl exec` calls into the `kafkacat-*` pod (`KafkaIntermediary`) pass no `--context` and use the current context of your `KUBECONFIG`. If that current context points at another cluster (a stale local one, if any), the test runs against it instead of failing, producing a misleading result rather than a clear one. The kubeconfig below sets `current-context` to the VM, which covers both.
 
 Rather than using the VM's own cluster-admin kubeconfig (broad, sensitive), create a scoped `ServiceAccount` that can only do what this suite needs — `get`/`list` pods and `exec` into them, nothing else, in the participant namespaces plus `default` (for `kafkacat` pod discovery):
 

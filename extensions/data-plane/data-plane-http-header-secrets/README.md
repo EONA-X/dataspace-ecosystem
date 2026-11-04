@@ -1,5 +1,7 @@
 # Data Plane HTTP Header Secrets
 
+## Purpose
+
 EDC extension that lets a `HttpDataAddress` inject **multiple** Vault-backed secrets as HTTP headers on outbound data-plane requests, instead of the single header supported natively by EDC.
 
 ## Table of Contents
@@ -11,9 +13,11 @@ EDC extension that lets a `HttpDataAddress` inject **multiple** Vault-backed sec
 - [Usage](#usage)
 - [Error Handling](#error-handling)
 - [Logging](#logging)
+- [Configuration](#configuration)
 - [Wiring / Deployment](#wiring--deployment)
-- [Testing](#testing)
+- [Tests](#tests)
 - [Functional / Live Testing](#functional--live-testing)
+- [References](#references)
 
 ## Overview
 
@@ -94,6 +98,10 @@ The decorator logs through the injected `Monitor`:
 - **`severe`** — one line per `header-secret:*` property whose Vault alias could not be resolved, before the aggregated `EdcException` is thrown. Includes the `DataFlowStartMessage` id, the header name, and the missing alias.
 - **`debug`** — one line per successfully resolved header, including the `DataFlowStartMessage` id, the header name, and the alias used. The resolved secret **value** itself is never logged.
 
+## Configuration
+
+No `@Setting` in this module. Every header is declared on the `HttpDataAddress` (see [Usage](#usage)).
+
 ## Wiring / Deployment
 
 The module is included in the Gradle build (`settings.gradle.kts`) and pulled into the data-plane launcher as a `runtimeOnly` dependency:
@@ -105,7 +113,7 @@ runtimeOnly(project(":extensions:data-plane:data-plane-http-header-secrets"))
 
 Being on the runtime classpath is sufficient — the `ServiceLoader` entry registers `HeaderSecretExtension` automatically with the EDC runtime; no further configuration is required.
 
-## Testing
+## Tests
 
 `HeaderSecretParamsDecoratorTest` covers, using a mocked `Vault` and `Monitor`:
 
@@ -215,3 +223,8 @@ All six scenarios passed against the real deployment, confirming the decorator b
 identically live to what the mocked unit tests already asserted — the remaining risk the unit
 tests couldn't cover (extension wiring, real Vault integration, real HTTP header delivery) is
 now closed.
+
+## References
+
+- Domain README: `extensions/data-plane/README.md` is planned and does not exist yet.
+- [sftp-source](../sftp-source/README.md): the same Vault-alias pattern for SFTP credentials.

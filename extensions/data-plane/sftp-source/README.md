@@ -1,5 +1,7 @@
 # SFTP Source
 
+## Purpose
+
 EDC data-plane extension that reads a single flat file from a provider-owned SFTP server as the source side of an `HttpData-PULL` transfer — no new DSP transfer type, no push, no directory listing.
 
 ## Table of Contents
@@ -12,13 +14,16 @@ EDC data-plane extension that reads a single flat file from a provider-owned SFT
 - [Authentication](#authentication)
 - [Host Key Verification](#host-key-verification)
 - [Error Handling](#error-handling)
+- [EDR Service](#edr-service)
+- [Configuration](#configuration)
 - [Wiring / Deployment](#wiring--deployment)
-- [Testing](#testing)
+- [Tests](#tests)
 - [Functional / Live Testing](#functional--live-testing)
+- [References](#references)
 
 ## Overview
 
-Some participants (e.g. ADP) expose data as flat files on an SFTP server they operate themselves, outside the dataspace. This extension lets a provider describe such a file as a standard EDC asset — a `Sftp-Pull` `DataAddress` — and have the data-plane relay it to a consumer through the existing `HttpData-PULL` mechanism: negotiation and transfer look exactly like any other asset, the SFTP hop is purely on the provider's data-plane, read-only.
+Some participants (e.g. ADP) expose data as flat files on an SFTP server they operate themselves, outside the dataspace. This extension lets a provider describe such a file as a standard EDC asset — an `Sftp` `DataAddress` — and have the data-plane relay it to a consumer through the existing `HttpData-PULL` mechanism: negotiation and transfer look exactly like any other asset, the SFTP hop is purely on the provider's data-plane, read-only.
 
 It is a source-only extension: there is no SFTP sink, and it never writes to, lists, or deletes anything on the remote server — it opens the one file named on the `DataAddress` and streams it.
 
@@ -28,8 +33,8 @@ Providers whose data already lives on an SFTP server would otherwise have to sta
 
 ## How It Works
 
-1. A provider creates a `Sftp-Pull` asset whose `DataAddress` carries `host`, `port`, `path`, `username`, `authType` and Vault aliases for the credential and the expected host key (see [Usage](#usage)).
-2. At transfer time, `SftpDataSourceFactory` — registered with EDC's `PipelineService` for the `Sftp-Pull` type — validates the address and builds an `SftpDataSource` wrapping an `SftpClientWrapper` for that address. No I/O happens yet.
+1. A provider creates an `Sftp` asset whose `DataAddress` carries `host`, `port`, `path`, `username`, `authType` and Vault aliases for the credential and the expected host key (see [Usage](#usage)).
+2. At transfer time, `SftpDataSourceFactory` — registered with EDC's `PipelineService` for the `Sftp` type — validates the address and builds an `SftpDataSource` wrapping an `SftpClientWrapper` for that address. No I/O happens yet.
 3. When the consumer's request reaches the data-plane and the source's single `Part` is actually read (`SftpPart#openStream`), `SftpClientWrapper` connects: opens the SSH session, verifies the server's host key against the Vault-resolved fingerprint (fail-closed), authenticates (password or private key, also from the Vault), then opens the remote file via SFTP and returns its `InputStream`.
 4. The data-plane streams that content back to the consumer exactly as it would for an `HttpData` source. Closing the source closes the SSH session.
 
@@ -43,8 +48,9 @@ The extension follows the standard EDC SPI / Core / Extension separation, purely
 sftp-source/
 ├── build.gradle.kts
 ├── src/main/java/.../sftp/
-│   ├── SftpSourceExtension.java     # ServiceExtension: injects PipelineService + Vault, registers the factory
+│   ├── SftpSourceExtension.java     # ServiceExtension: registers the factory and the EDR service for type Sftp
 │   ├── SftpDataSourceFactory.java   # DataSourceFactory: validates the DataAddress, builds SftpDataSource
+│   ├── SftpEndpointDataReferenceService.java  # EndpointDataReferenceService: EDR issuance for Sftp-sourced pull transfers
 │   ├── SftpDataSource.java          # DataSource: exposes the single remote file as one Part
 │   ├── SftpPart.java                # DataSource.Part: name/mediaType/openStream() for that file
 │   ├── SftpClientWrapper.java       # SSH/SFTP connection, host-key check, auth, single-file read — AutoCloseable
@@ -54,7 +60,9 @@ sftp-source/
 │   └── org.eclipse.edc.spi.system.ServiceExtension   # ServiceLoader entry, discovered at boot
 └── src/test/java/.../sftp/
     ├── SftpDataSourceFactoryTest.java       # validateRequest/createSource, no real SSH connection
-    └── SftpDataSourceIntegrationTest.java   # real SFTP server (Testcontainers, atmoz/sftp), end to end
+    ├── SftpDataSourceIntegrationTest.java   # real SFTP server (Testcontainers, atmoz/sftp), end to end
+    ├── SftpEndpointDataReferenceServiceTest.java  # EDR generation for the destination type, failure without generator
+    └── SftpSourceExtensionTest.java         # factory and EDR service registered for type Sftp
 ```
 
 Dependencies (`build.gradle.kts`): `edc.spi.dpf` (for `DataSourceFactory`/`DataSource`/`PipelineService`), `edc.spi.core` (for `Vault`, `Monitor`, `EdcException`), and Apache MINA SSHD (`mina.sshd.core`, `mina.sshd.sftp`) for the SSH/SFTP client itself.
@@ -65,7 +73,7 @@ Every connection parameter is carried on the asset's `DataAddress` — this conn
 
 ```json
 {
-  "type": "Sftp-Pull",
+  "type": "Sftp",
   "host": "sftp.provider.example.com",
   "port": "22",
   "path": "/upload/report.csv",
@@ -93,7 +101,7 @@ Credentials are **never** stored as raw values on the `DataAddress` — only Vau
 
 ## Host Key Verification
 
-`hostKeyFingerprintSecretAlias` is **mandatory** on every `Sftp-Pull` address (`SftpDataSourceFactory#validateRequest` rejects its absence) and must resolve to the SHA-256 fingerprint (`SHA256:...`, as printed by `ssh-keygen -lf`) of the server's host key.
+`hostKeyFingerprintSecretAlias` is **mandatory** on every `Sftp` address (`SftpDataSourceFactory#validateRequest` rejects its absence) and must resolve to the SHA-256 fingerprint (`SHA256:...`, as printed by `ssh-keygen -lf`) of the server's host key.
 
 Verification is fail-closed: the actual server key's fingerprint is computed the same way and compared exactly (case-sensitive) against the Vault-resolved value. There is no fallback to a local `known_hosts` file and no "trust on first use" — a mismatch fails the connection and logs a `severe` entry naming both fingerprints, since a connector-wide trust store would be meaningless when every participant runs its own SFTP server.
 
@@ -105,6 +113,28 @@ Every failure path raises `EdcException` with a message naming the host/port and
 - A Vault alias that fails to resolve (`null`) at connection time — host key, password, private key or passphrase — fails with the alias name in the message.
 - A host key mismatch, a failed SSH connection/authentication, or an I/O error while reading the remote file all fail with `EdcException`, and the SSH session/client are always closed (`SftpClientWrapper#close`), never leaked.
 
+## EDR Service
+
+`SftpSourceExtension.initialize()` registers two services for `SftpDataAddress.SFTP_TYPE` (`Sftp`): the
+`SftpDataSourceFactory` with `PipelineService`, and an `SftpEndpointDataReferenceService` with
+`EndpointDataReferenceServiceRegistry`.
+
+Upstream EDC 0.15.0 (`DataPlaneIamExtension`) registers its `EndpointDataReferenceService` only for the
+`HttpData` source type. Without the second registration, every pull transfer with an `Sftp` source fails
+in `DataPlaneManagerImpl.handlePull` with "No EDR service with type Sftp found".
+`SftpEndpointDataReferenceService` mirrors the upstream logic: it builds the endpoint with
+`PublicEndpointGeneratorService` for the transfer's destination type, obtains a token from
+`DataPlaneAccessTokenService` (`iss` and `sub` set to `edc.participant.id`, `aud` set to the
+counter-party participant id), and revokes through the same service.
+
+## Configuration
+
+No connector-wide SFTP setting: every connection parameter is on the `DataAddress` (see [Usage](#usage)).
+
+| Property | Default | Description | Source file |
+|----------|---------|-------------|-------------|
+| `edc.participant.id` | `ANONYMOUS_PARTICIPANT` (`ServiceExtensionContext`) | Participant id this runtime acts for, used as `iss` and `sub` of the EDR token. | `src/main/java/org/eclipse/edc/dse/dataplane/sftp/SftpSourceExtension.java` |
+
 ## Wiring / Deployment
 
 The module is included in the Gradle build (`settings.gradle.kts`) and pulled into the data-plane launcher as a `runtimeOnly` dependency:
@@ -114,10 +144,12 @@ The module is included in the Gradle build (`settings.gradle.kts`) and pulled in
 runtimeOnly(project(":extensions:data-plane:sftp-source"))
 ```
 
-Being on the runtime classpath is sufficient — the `ServiceLoader` entry registers `SftpSourceExtension` automatically with the EDC runtime; no further configuration is required.
+The `ServiceLoader` entry registers `SftpSourceExtension` automatically with the EDC runtime. The only setting it reads is `edc.participant.id` (see [Configuration](#configuration)).
 
-## Testing
+## Tests
 
+- `SftpSourceExtensionTest`: `initialize` registers the source factory and the EDR service for type `Sftp`.
+- `SftpEndpointDataReferenceServiceTest`: the EDR is generated for the transfer's destination type, and creation fails when no endpoint generator is registered for it.
 - `SftpDataSourceFactoryTest` — `validateRequest`/`createSource` against a mocked `Vault`, no real SSH connection: required-property validation for both `authType`s, file name derivation, content-type defaulting.
 - `SftpDataSourceIntegrationTest` — a real SFTP server via Testcontainers (`atmoz/sftp`), driven through the production `SftpDataSourceFactory`/`DataSource` path: successful byte-exact read, wrong password, wrong/missing host key, a missing password alias (including the case where the SSH session is already open when the alias fails to resolve, to prove no session/client leak).
 
@@ -132,7 +164,12 @@ Run just this module's checks:
 Beyond the Testcontainers integration test, the extension was validated end to end on a Lourmel playground (real K3s dataspace: provider + consumer connectors, identity-hub, real Vault, real data-plane) against an actual external SFTP server, mirroring how a participant such as ADP would be set up:
 
 1. Vault secrets created for the SFTP password and the server's host-key fingerprint.
-2. A `Sftp-Pull` asset created pointing at a real file (`eonax.png`) on the external SFTP server.
+2. An `Sftp` asset created pointing at a real file (`eonax.png`) on the external SFTP server.
 3. Full negotiation → transfer → `HttpData-PULL` retrieval on the consumer side.
 
 Result: byte-exact match between the file on the SFTP server and what the consumer received — confirming the wiring (extension registration, Vault resolution, host-key check, real network SFTP read) works outside the mocked/containerized test suite, not just in isolation.
+
+## References
+
+- Domain README: `extensions/data-plane/README.md` is planned and does not exist yet.
+- [data-plane-http-header-secrets](../data-plane-http-header-secrets/README.md): the same Vault-alias pattern for HTTP headers.

@@ -30,7 +30,9 @@ All properties are declared in
 | `edc.vault.hashicorp.folder` | none (optional) | Vault folder, stored as `folderPath` in the vault config when set. | `ParticipantContextSeedExtension.java` |
 
 The vault-config JSON written by the seed hard-codes `secretPath=/v1/secret`, `healthCheckPath=/v1/sys/health`,
-`ttl=300` and `renewBuffer=30`.
+`ttl=300` and `renewBuffer=30`. It is built only when both `edc.vault.hashicorp.url` and `edc.vault.hashicorp.token`
+are set; otherwise no vault config is seeded, neither on creation nor on re-seed. `folderPath` is added only when
+`edc.vault.hashicorp.folder` is not blank.
 
 ## Behavior
 

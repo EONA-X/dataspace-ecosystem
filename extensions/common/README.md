@@ -33,14 +33,15 @@ Read from the launchers' `build.gradle.kts` (read-only evidence):
   PostgreSQL launchers add `extensions/common/migration/flyway-core` and
   `extensions/common/migration/migration-shared` at runtime, plus their own migration module that
   implements `spi/migration-spi`. See [flyway-core/README.md](migration/flyway-core/README.md).
-- **Policies.** Used by the control-plane, federated-catalog, federated-catalog-filter and
-  telemetry-service bases and by `core/telemetry-agent-core`. Details in
-  [policies/README.md](policies/README.md).
-- **Vault seed.** Used by the control-plane (via its base), data-plane, issuer-service, telemetry and
-  federated-catalog bases.
+- **Policies.** Used by the control-plane, federated-catalog, federated-catalog-filter,
+  telemetry-service and telemetry-agent bases, by `core/telemetry-agent-core` and by
+  `extensions/federated-catalog/filter`. Details in [policies/README.md](policies/README.md).
+- **Vault seed.** Used by the control-plane, data-plane, issuer-service, telemetry-agent,
+  telemetry-service, telemetry-storage, telemetry-csv-manager, federated-catalog and
+  federated-catalog-filter bases. Not by identity-hub (its store must be writable).
 - **DID validation.** Only the control-plane base.
 - **Revocation patch.** Control-plane, identity-hub, issuer-service, federated-catalog(-filter), telemetry-agent and telemetry-service bases.
-- **Telemetry record stores.** `telemetry-store-sql` in the data-plane and telemetry-agent PostgreSQL launchers; the in-memory store in `data-plane-base` and `core/telemetry-agent-core`.
+- **Telemetry record stores.** `telemetry-store-sql` in the data-plane and telemetry-agent PostgreSQL launchers, and transitively in `data-plane-base` through `extensions/data-plane/data-plane-data-consumption-metrics` (`implementation` dependency); the in-memory store in `data-plane-base` and `core/telemetry-agent-core`.
 
 ## Configuration
 
@@ -57,8 +58,11 @@ Properties are documented in the module READMEs, next to the code that reads the
 [vc-revocation-patch](vc-revocation-patch/README.md) and [custom-micrometer](metrics/custom-micrometer/README.md)
 define no `@Setting`.
 
-`edc.sql.schema.autocreate` is not defined in this domain. The flyway-core README says it stays `true`, the
-javadoc of `FlywayMigrationRunner` says it is now false. `TODO: confirm`.
+`edc.sql.schema.autocreate` is not defined in this domain. Its default is `false` (upstream default in
+`SqlSchemaBootstrapperExtension`; no launcher of this repository overrides it), so the 0.14.0 baseline migrations own
+table creation (ticket #605). Runtimes without a migration set (federated-catalog,
+federated-catalog-filter, telemetry-service, telemetry-storage, telemetry-csv-manager) need `edc.sql.schema.autocreate=true` at deployment to get their tables.
+See [flyway-core/README.md](migration/flyway-core/README.md).
 
 ## Main flows
 
@@ -80,11 +84,13 @@ Two independent pieces act at different moments:
    `target` are mandatory, `policy` is a mandatory object of type `Offer`, and its `assigner` is
    mandatory with an `@id` matching `^did:[a-z0-9]+:[^:]+.*$`
    (`OdrlPolicyDidValidator.java`). Blank values are left to the mandatory check.
-2. **At evaluation time** (catalog, negotiation, transfer, catalog discovery scopes), the constraint
-   functions of `extensions/common/policies` evaluate membership and VC claims, and
-   `IatpPatchExtension` makes the right credential types be requested from the holder. Described in
-   [policies/README.md](policies/README.md); operators and syntax in
-   [docs/reference/odrl-cheat-sheet.md](../../docs/reference/odrl-cheat-sheet.md).
+2. **At evaluation time**, the constraint functions of `extensions/common/policies` evaluate
+   membership and VC claims, and `IatpPatchExtension` makes the right credential types be requested
+   from the holder. Each term is bound to its own scopes (`PolicyEvaluationExtension.registerBindings`):
+   `Membership` to catalog, negotiation, transfer and catalog discovery; `GenericClaim` to negotiation
+   and transfer only; `RestrictedDiscoveryClaim` to catalog discovery, negotiation and transfer. DSE
+   terms are described in [policies/README.md](policies/README.md); generic ODRL syntax, and what this
+   dataspace binds, in [docs/reference/odrl-cheat-sheet.md](../../docs/reference/odrl-cheat-sheet.md).
 
 ## Operations
 
@@ -103,6 +109,9 @@ Two independent pieces act at different moments:
 
 ## References
 
-- Module READMEs: see the table in "Architecture and modules". They follow `docs/templates/MODULE_README_TEMPLATE.md`.
-- [ODRL cheat sheet](../../docs/reference/odrl-cheat-sheet.md)
+- Module READMEs: see the table in "Architecture and modules". Each carries the sections of
+  `docs/templates/MODULE_README_TEMPLATE.md` (Purpose, Usage, Configuration, Tests, References);
+  `flyway-core` and `policies` keep additional sections between them.
+- [ODRL cheat sheet](../../docs/reference/odrl-cheat-sheet.md): generic ODRL syntax and the actions and
+  left operands bound in this dataspace. DSE terms in detail: [policies/README.md](policies/README.md).
 - Checkstyle: the root `build.gradle.kts` points to `resources/checkstyle-suppressions.xml` while the file in the repository is `resources/suppressions.xml`. `TODO: confirm` which is intended; not changed here.

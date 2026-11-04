@@ -11,7 +11,8 @@ and registers `domain-attestation-schema.sql` with the `SqlSchemaBootstrapper`. 
 `DomainAttestationStatements` service replaces the default `DomainAttestationPostgresDialectStatements`.
 
 Table `domain_attestation`: `id` (PK, default `gen_random_uuid()`), `holder_id`, `domain`. Schema:
-`src/main/resources/domain-attestation-schema.sql`; diagram: `docs/domain_attestation.puml`.
+[`src/main/resources/domain-attestation-schema.sql`](src/main/resources/domain-attestation-schema.sql); diagram:
+[`docs/domain_attestation.puml`](docs/domain_attestation.puml).
 
 ## Configuration
 
@@ -21,9 +22,14 @@ Table `domain_attestation`: `id` (PK, default `gen_random_uuid()`), `holder_id`,
 
 ## Behavior
 
-- `save` inserts without checking for an existing id; a duplicate surfaces as `EdcPersistenceException`.
+- `save` binds only `holder_id` and `domain` in the INSERT (`DomainAttestationBaseSqlDialectStatements.getInsertTemplate`,
+  `SqlDomainAttestationStore.insertInternal`). The database generates `id` with `gen_random_uuid()`; the id of the
+  given `DomainAttestation` (the DTO id) is ignored. There is no duplicate-id check. Any SQL error is rethrown as
+  `EdcPersistenceException`.
 - In the PostgreSQL launcher, table creation is owned by Flyway (`issuer-service-migration`, script
-  `V20260801.5`), not by the schema file. Whether the bootstrapper still runs: `TODO: confirm`.
+  `V20260801.5`), not by the schema file. The schema file is registered with the `SqlSchemaBootstrapper`, which runs
+  it only when `edc.sql.schema.autocreate=true` (default `false`, `SqlSchemaBootstrapperExtension` in EDC Connector
+  `sql-bootstrapper`).
 
 ## Tests
 

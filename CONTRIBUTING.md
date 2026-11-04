@@ -6,7 +6,7 @@
 
 We encourage you to:
 - 🐛 **Report bugs** via [issues](https://github.com/EONA-X/dataspace-ecosystem/issues)
-- 💡 **Share ideas** through [issues] too(https://github.com/EONA-X/dataspace-ecosystem/issues)
+- 💡 **Share ideas** through [issues](https://github.com/EONA-X/dataspace-ecosystem/issues) too
 - 📝 **Provide feedback** on existing features and documentation
 
 Once our contribution process is finalized, we will update this guide to welcome pull requests.
@@ -31,7 +31,7 @@ these steps:
    description of your changes and why they are necessary following the [PR Etiquette](PR_ETIQUETTE.md)
 7. Wait for the review process. The maintainers will review your changes and provide feedback. Be open to
    suggestions and be ready to make any necessary adjustments.
-8. Once your changes are approved, they will be merged into the master branch of the repository.
+8. Once your changes are approved, they will be merged into the main branch of the repository.
 9. Congratulations! You have successfully contributed to the Dataspace Ecosystem project.
 
 If you have any questions or need assistance, feel free to reach out to the maintainers or the community for help.

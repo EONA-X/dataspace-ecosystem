@@ -9,6 +9,14 @@ The module is named after the engine on purpose: Flyway's semantics — versione
 below. `migration-spi` stays neutral, so a set module never depends on that choice; this module does
 not pretend to.
 
+## Usage
+
+Extension: `org.eclipse.dse.migration.flyway.FlywayMigrationExtension` ("Flyway Database Migration
+Extension"). It provides the default `MigrationRegistry` (`@Provider(isDefault = true)`), injects
+`SqlSchemaBootstrapper`, and applies every registered `MigrationSet` in `prepare()`. A launcher adds it
+as a `runtimeOnly` dependency together with `migration-shared` and its domain migration module; see
+"What `prepare()` does, and what a launcher must wire" below.
+
 ## How it works
 
 1. Each migration module registers a `MigrationSet` (datasource + classpath location) during
@@ -16,8 +24,14 @@ not pretend to.
 2. `FlywayMigrationExtension.prepare()` groups the sets per datasource and runs Flyway once per
    database, so a database shared by several runtimes has a single `flyway_schema_history`.
 3. The extension injects `SqlSchemaBootstrapper`, which places it after
-   `SqlSchemaBootstrapperExtension` in the dependency-sorted order. `edc.sql.schema.autocreate` keeps
-   creating the tables; migrations only apply deltas.
+   `SqlSchemaBootstrapperExtension` in the dependency-sorted order. `edc.sql.schema.autocreate` is
+   `false` by default (upstream default in `SqlSchemaBootstrapperExtension`; no launcher of this
+   repository overrides it), so the bootstrapper creates nothing: the 0.14.0 baseline scripts
+   (`V20260801.*`) create the tables and the later scripts apply the deltas. The ordering only
+   matters for a runtime deployed with `autocreate=true`. Runtimes without a migration set
+   (federated-catalog, federated-catalog-filter, telemetry-service, telemetry-storage,
+   telemetry-csv-manager) get their tables only that way: the deployment must set
+   `edc.sql.schema.autocreate=true` for them.
 
 ## Boot sequence
 
@@ -50,7 +64,7 @@ sequenceDiagram
     rect rgb(240, 248, 240)
     Note over LM,DB: phase 2 — prepare(), same order
     LM->>BS: prepare()
-    BS->>DB: CREATE TABLE IF NOT EXISTS ... (autocreate)
+    BS->>DB: CREATE TABLE IF NOT EXISTS ... (only if autocreate=true)
     LM->>FM: prepare()
     FM->>DB: Flyway migrate — one run per datasource
     Note right of DB: one flyway_schema_history per database
@@ -118,9 +132,14 @@ and the runtime fails later with a column-not-found error.
   dependency graph rather than by Helm sync waves. The Mobility Data Space connector solves the same
   problem the same way, in
   [`database-schema-migration-connector`](https://github.com/Mobility-Data-Space/mds-edc/tree/main/extensions/database-schema-migration-connector).
-- **`edc.sql.schema.autocreate` stays `true`.** The application keeps creating tables; Flyway only
-  applies deltas. Owning the whole schema in Flyway would mean copying the upstream DDL resources (23 in `UpstreamSchemaFixtureTest`)
-  into DSE and re-synchronising them on every EDC upgrade.
+- **`edc.sql.schema.autocreate` is `false` on the runtimes with a migration set; the baselines own
+  table creation** (ticket #605). Each
+  domain migration module carries a 0.14.0 baseline copied verbatim from the upstream DDL resources
+  (and, for the data-plane, DSE's own `telemetry-record-schema.sql`):
+  `V20260801.1` (control-plane), `.2` (data-plane), `.3` (identity-hub), `.4` (issuer-service), plus
+  `.5` (issuer-service) and `.6` (control-plane) for tables the first baselines missed. On an existing
+  database every baseline statement is a no-op. The cost: every EDC upgrade needs delta migrations, and
+  the upstream DDL resources (23 in `UpstreamSchemaFixtureTest`) are re-synchronised into the fixtures.
 - **One `flyway_schema_history` per database, shared by every runtime writing to it.** On UAT one
   database is written by up to five runtimes, all in schema `public`. A history table per runtime
   would fragment the view of that database and leave shared objects such as `edc_lease` without an
@@ -143,14 +162,14 @@ rules below.
 
 ## Configuration
 
-| Setting | Default | Description |
-|---|---|---|
-| `edc.migration.enabled` | `true` | When false, nothing is applied. For debugging a failing migration, not for normal operation. |
-| `edc.migration.lock.retry.count` | `50` | Flyway lock retries, one second apart. Runtimes sharing a database serialise on this lock, so it must cover the slowest of them booting. See the boot budget below before changing it. |
-| `edc.migration.barrier.expected-modules` | empty | Comma-separated signal keys of every runtime sharing the database. When set, each runtime applies its non-shared sets, waits on table `dse_migration_barrier` for all listed keys, then applies the shared set. Unset: single pass. |
-| `edc.migration.barrier.timeout-seconds` | `120` | How long to wait for the barrier before failing the boot. |
-| `edc.participant.id` | — | Exposed to migrations as the `${participantContextId}` placeholder. |
-| `edc.migration.datasource.<set>` | `default` | Datasource a migration set is applied to, one setting per set (`controlplane`, `dataplane`, `identityhub`, `issuerservice`, `telemetryagent`; `shared` is documented in [migration-shared](../migration-shared/README.md)). Defined in each `*MigrationExtension`. |
+| Property | Default | Description | Source file |
+|---|---|---|---|
+| `edc.migration.enabled` | `true` | When false, nothing is applied. For debugging a failing migration, not for normal operation. | `src/main/java/org/eclipse/dse/migration/flyway/FlywayMigrationExtension.java` |
+| `edc.migration.lock.retry.count` | `50` | Flyway lock retries, one second apart. Runtimes sharing a database serialise on this lock, so it must cover the slowest of them booting. See the boot budget below before changing it. | same |
+| `edc.migration.barrier.expected-modules` | empty | Comma-separated signal keys of every runtime sharing the database. When set, each runtime applies its non-shared sets, waits on table `dse_migration_barrier` for all listed keys, then applies the shared set. Unset: single pass. | same |
+| `edc.migration.barrier.timeout-seconds` | `120` | How long to wait for the barrier before failing the boot. | same |
+| `edc.participant.id` | none (`@Setting(required = false)`, no default) | Exposed to migrations as the `${participantContextId}` placeholder. When unset or blank, the extension logs a warning and leaves the placeholder unresolved; Flyway then fails the boot only if a script uses it. | same |
+| `edc.migration.datasource.<set>` | `default` | Datasource a migration set is applied to, one setting per set (`controlplane`, `dataplane`, `identityhub`, `issuerservice`, `telemetryagent`; `shared` is documented in [migration-shared](../migration-shared/README.md)). | each `*MigrationExtension.java` of the migration modules |
 
 Implementation details, from `FlywayMigrationRunner` and `MigrationBarrier`:
 
@@ -211,15 +230,17 @@ drops, so the next pod may wait it out.
 Say the telemetry record has to carry a billing reference. The table is `edc_telemetry_record`, owned
 by DSE's own `extensions/common/store/sql/telemetry-store-sql` (DDL) and migrated by `data-plane-migration`.
 
-**The rule to internalise: a schema change lands in two places.** The DDL resource handles databases
-that do not exist yet; the migration handles the ones that already do. Each one alone passes in one
+**The rule to internalise: a schema change lands in two places.** The DDL resource is what
+`SqlSchemaBootstrapper` runs on a runtime with `edc.sql.schema.autocreate=true`; the migration is what
+every runtime with a migration set (control-plane, data-plane, identity-hub, issuer-service, all with
+`autocreate=false`) runs, on fresh and existing databases alike. Each one alone passes in one
 environment and fails in the other:
 
 | Only the DDL is changed | Only the migration is added |
 |---|---|
-| A fresh deployment is correct. Every existing database — dev, UAT, all 21 participants — silently keeps the old shape, and the runtime fails on a column-not-found error the first time the feature runs. | Existing databases are correct. A brand-new participant gets the migration applied to a table the DDL already created in the new shape — which works, but only because the migration is idempotent. Drop that discipline and fresh deployments break. |
+| Only a runtime with `autocreate=true` gets the new shape. Every database served by a PostgreSQL launcher (dev, UAT, all 21 participants, and every fresh one, built by the baseline) keeps the old shape, and the runtime fails on a column-not-found error the first time the feature runs. | Every PostgreSQL launcher database is correct: the baseline creates the old shape and the migration applies the delta. A runtime with `autocreate=true` gets the migration applied to a table the old DDL created, which works, but its DDL resource now disagrees with the migrated schema. |
 
-### 1. Update the DDL resource — for databases that do not exist yet
+### 1. Update the DDL resource: for runtimes with `autocreate=true`
 
 `extensions/common/store/sql/telemetry-store-sql/src/main/resources/telemetry-record-schema.sql`:
 
@@ -232,7 +253,7 @@ CREATE TABLE IF NOT EXISTS edc_telemetry_record
 );
 ```
 
-### 2. Add the migration — for databases that already exist
+### 2. Add the migration: for every PostgreSQL launcher database, fresh or existing
 
 The store is DSE's own, but `edc_telemetry_record` is owned by `data-plane-migration`, which already
 registers the `db/migration/data-plane` location. The migration goes there, not in the store module
@@ -292,11 +313,14 @@ that matter: a database in the old shape plus rows, and one created by the new D
 end up identical and that the existing rows survived. An assertion on an empty database proves
 nothing about a backfill.
 
-### When no migration is needed
+### A brand-new table
 
-A **brand-new table** needs only the DDL resource: `CREATE TABLE IF NOT EXISTS` behaves correctly on
-both a fresh and an existing database. A migration is required as soon as an *existing* object
-changes, or as soon as new data has to be derived from data already stored.
+A **brand-new table** needs the DDL resource **and** a migration that creates it. With
+`edc.sql.schema.autocreate=false`, nothing else creates it on a runtime with a migration set:
+`V20260801.6__complete_0_14_0_baseline_legacy_tables.sql` (control-plane) and
+`V20260801.5__complete_0_14_0_baseline_legacy_tables.sql` (issuer-service) exist because tables
+present only in a DDL resource were never created on a fresh database. Write the migration as
+`CREATE TABLE IF NOT EXISTS`, so it is a no-op on a database that already has the table.
 
 ## Tests
 
@@ -369,7 +393,7 @@ just be an oversight.
 | data-plane | `data-plane-migration` | data plane, data plane instance, telemetry record, access token data, EDR entry |
 | identity-hub | `identity-hub-migration` | credential resource, keypair, DID, participant context, STS client, credential offer, holder credential request (`edc_jti_validation` is also created here, in the control-plane and in the issuer-service) |
 | issuer-service | `issuer-service-migration` **and** `identity-hub-migration` | holders, issuance process, attestation definitions, credential definitions, domain attestation, membership attestation — plus the seven tables above, which both SQL BOMs declare |
-| — all of the above — | `migration-shared` | `edc_lease`, declared by nine upstream store modules and owned by none |
+| — all of the above — | `migration-shared` | `edc_lease`, declared by eight upstream store schemas plus DSE's own `telemetry-record-schema.sql`, and owned by none |
 | federated-catalog | none | No DDL change between EDC 0.14.0 and 0.15.0. |
 | telemetry-agent | `telemetry-agent-migration` **and** `migration-shared` | No table -- see below. Carries `migration-shared` too, so it blocks on the reshape the same way the four runtimes above do, not just on the barrier's phase-1 signal. |
 | telemetry-service, -storage, -csv-manager | none | Their schemas are DSE's own, so an EDC upgrade cannot change them. They need a set the day *we* change one — see the worked example above. |

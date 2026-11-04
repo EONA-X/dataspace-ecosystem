@@ -14,12 +14,13 @@ Extensions (listed in `META-INF/services/org.eclipse.edc.spi.system.ServiceExten
 - `DomainIssuerServiceDefaultServicesExtension` ("Domain Issuer Service Default Services"): provides
   `InMemoryDomainAttestationStore` with `@Provider(isDefault = true)`; the SQL module overrides it.
 
-Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-domain`
+Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-domain`, where
+`Versions.UNSTABLE` is `/v1alpha` (`Versions.java` in IdentityHub `issuer-admin-api-configuration`)
 (`DomainAttestationApiController`, contract in `DomainAttestationAdminApi`, body `DomainAttestationDto(id, holderId, domain)`).
 
 | Operation | Result |
 |-----------|--------|
-| `POST` | Creates, returns 201 with the id |
+| `POST` | Creates, returns 201 with the DTO id (see Behavior) |
 | `PUT` | Updates |
 | `DELETE /{id}` | Deletes |
 | `POST /request` | Queries with a `QuerySpec` |
@@ -33,10 +34,14 @@ Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/a
 ## Behavior
 
 - `POST` and `PUT` throw `NotAuthorizedException` ("... domain is not authorized to be issued") when
-  `authorized.domain.issuance` is empty or differs from the DTO `domain`. HTTP status mapping: `TODO: confirm` (upstream EDC).
+  `authorized.domain.issuance` is empty or differs from the DTO `domain`. EDC maps `NotAuthorizedException` to HTTP
+  `403` (`EdcApiExceptionMapper` in Connector `jersey-core`).
 - `participantContextId` is accepted in the path and not used.
-- `InMemoryDomainAttestationStore.save` ignores the given id and stores a random UUID, while the controller returns the
-  DTO id. Do not rely on the returned id with the in-memory store.
+- `POST` returns the DTO id, but neither store keeps it. `InMemoryDomainAttestationStore.save` stores a random UUID,
+  and the SQL store lets the database generate `id` with `gen_random_uuid()`. Do not rely on the returned id with
+  either store; query with `POST /request` to read the stored id.
+- `resources/openapi/yaml/issuer-admin-api/domain-attestation-api.yaml` documents `204` for `POST`, while
+  `DomainAttestationAdminApi` declares `201` and the controller returns `201`. The YAML is stale; regenerate it.
 
 ## Tests
 

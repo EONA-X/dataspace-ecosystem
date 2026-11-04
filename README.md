@@ -20,10 +20,16 @@ This project originated as a fork of [Dataspace_Ecosystem](https://github.com/Am
 * **Data Plane:** Enables data transfers
 * **Identity Hub:** Provides credential validation to authenticate participants in the ecosystem
 * **Federated Catalog:** Provides info about all the available datasets
+* **Federated Catalog Filter:** Returns, for one participant, only the catalog offers that participant's VCs satisfy
+  (see [catalog discovery filter flow](docs/credentials/flows/catalog-discovery-filter.md))
 * **Issuer Service:** Provides VC credentials for the participants to authenticate in the ecosystem
 * **Telemetry Agent:** Collects contract/data transfers information from the participants connectors relevant for the billing system
-* **Telemetry Service:** Provides SAS tokens for telemetry agents to authenticate
+* **Telemetry Service:** Issues signed JWTs (`JwtTelemetryServiceCredentialFactory`) that telemetry agents use to
+  authenticate to the Kafka proxy
 * **Telemetry Storage:** Stores telemetry events used for the billing system
+* **Telemetry CSV Manager:** Generates billing reports from stored telemetry (`/billing-reports` API)
+* **Kafka Proxy Kubernetes Manager:** Deploys and manages Kafka proxy instances for EDRs stored in HashiCorp Vault
+  (see [its README](core/kafka-proxy-k8s-manager-core/README.md))
 
 ## 3. Repository Structure
 
@@ -35,10 +41,12 @@ The repository is structured as follows:
 ├─ docs/                # Additional documentation (see docs/README.md)
 ├─ extensions/          # Optional runtime features (providers, auth, connectors)
 ├─ externalLibs/        # Libraries used for building images
-├─ gradle/              # Gradle Wrapper
-├─ images/              # Pictures used in documentation
+├─ gradle/              # Gradle Wrapper and version catalog (libs.versions.toml)
 ├─ launchers/           # Contains Dockerfiles to build images for the components
-├─ resources/           # OpenAPI Specs of the project
+├─ plugins/             # Go plugins of the Kafka proxy (kafka-proxy-auth)
+├─ resources/           # OpenAPI specs and Checkstyle configuration
+├─ scripts/             # SQL migration scripts
+├─ site/                # Documentation site generator (see site/README.md)
 ├─ spi/                 # Service Provider Interfaces (service contracts interfaces)
 ├─ system-tests/        # Cross-service integration tests
 ```
@@ -52,25 +60,22 @@ The core folder contains all the core logic with the default implementation.
 For example, in the **telemetry-agent-core** folder, you will find:
 
 - *TelemetryAgentCoreExtension*: Contains the core logic for this specific service.
-- *TelemetryAgentDefaultServiceExtension*: Provides the default implementation logic.
-- *Defaults folder*: Contains the default implementation.
-  The idea is to have a general implementation that can be extended by the "Extension" part, which will contain the
+- *TelemetryAgentDefaultExtension*: Provides the default `TelemetryPolicy` (an empty policy), marked
+  ```@Provider(isDefault = true)```.
+  The idea is to have a general implementation that can be replaced by the "Extension" part, which will contain the
   actual implementation of specific functionalities.
 
-For instance, in the **telemetry-agent-core**, we use classes from the *core/common* folder. Specifically, we use the
-*InMemoryTelemetryRecordStore* to simulate a database. This class is used also by the *telemetry-service-core* (this is
-why is inside a 'common' folder).
-
-In the *TelemetryAgentDefaultServiceExtension*, we use the *inMemoryTelemetryRecordStore* method to provide an
-implementation for the *TelemetryRecordStore* interface and designate it as the default using
-```@Provider(isDefault = true)```.
+The **telemetry-agent-core** also uses the *core/common/telemetry-record-store* module, which is shared with the
+data plane (`launchers/data-plane/data-plane-base`). In its *TelemetryRecordStoreDefaultServicesExtension*, the
+*inMemoryTelemetryRecordStore* method provides an *InMemoryTelemetryRecordStore* as the default implementation of the
+*TelemetryRecordStore* interface, using ```@Provider(isDefault = true)```.
 
 ### Launchers
 
 Through the Launcher, we can enhance this service with different implementations. The base implementation in the core
 folder serves as the default. If we want to change an implementation, we can define it inside the launchers folder.
 
-For example, in ```launcher/telemetry-agent/telemetry-agent-postgresql-eventhub```, the *build.gradle.kts* file includes
+For example, in ```launchers/telemetry-agent/telemetry-agent-postgresql-hashicorpvault```, the *build.gradle.kts* file includes
 ```runtimeOnly(project(":extensions:common:store:sql:telemetry-store-sql"))```. This means that this implementation will
 be loaded at runtime and will inject a different implementation. If we examine this code, we will see that
 *telemetry-store-sql* provides an implementation for *TelemetryRecordStore*, replacing the default one.
@@ -101,13 +106,13 @@ Domain READMEs (`planned` means the README does not exist yet and will be added 
 | Control plane | `extensions/control-plane/README.md` | planned |
 | Data plane | `extensions/data-plane/README.md` | planned |
 | Identity hub | `extensions/identity-hub/README.md` | done |
-| Issuer service | `extensions/issuer-service/README.md` | planned |
+| Issuer service | `extensions/issuer-service/README.md` | done |
 | Federated catalog | `extensions/federated-catalog/README.md` | planned |
 | Agreements | `extensions/agreements/README.md` | planned |
 | Telemetry | `docs/telemetry/README.md` | planned |
 | Kafka proxy | `docs/kafka-proxy/README.md` | planned |
-| Credentials | `docs/credentials/README.md` | planned |
-| Common (policies, migration, metrics) | `extensions/common/README.md` | planned |
+| Credentials | `docs/credentials/README.md` | done |
+| Common (policies, migration, metrics) | `extensions/common/README.md` | done |
 
 The exact list of ten domains is defined by epic #1138 (TODO: confirm).
 
@@ -119,21 +124,17 @@ The exact list of ten domains is defined by epic #1138 (TODO: confirm).
 
 ## 5. Prerequisites
 
-* JDK 17
+* JDK 17 to build (Java toolchain default of the EDC build plugin); the container images run on Java 21
+  (`eclipse-temurin:21` JRE base images in the launcher `Dockerfile`s)
 * Docker/Podman build tool
-* Kind
-* Terraform
-* Kubectl
+* Go and `make`, only to build `plugins/kafka-proxy-auth`
+* Rust (`cargo`), only to build the documentation site (`site/`)
+* Kubectl and SSH access to a deployed dataspace, only for the end-to-end tests
 
 ## 6. Getting Started
 
-To get started with the project, follow these instructions:
-
-1. Navigate to the `/system-tests` directory.
-2. Open the `readme.md` file.
-3. Inside the file, you will find detailed instructions on how to obtain a Minimum Viable Product (MVP) for the project.
-
-These instructions will guide you through the necessary steps to set up and use the system tests for the project.
+The end-to-end tests run against a deployed dataspace (the Lourmel playground VM by default). Their prerequisites,
+configuration and run command are in [system-tests/readme.md](system-tests/readme.md).
 
 ## 7. OpenAPI Specifications
 
@@ -158,22 +159,22 @@ Published to the GitHub Container Registry by
 self-hosting participant can pull them without needing access to a private registry.
 
 ```
-ghcr.io/eona-x/control-plane-postgresql-hashicorpvault
-ghcr.io/eona-x/data-plane-postgresql-hashicorpvault
-ghcr.io/eona-x/identity-hub-postgresql-hashicorpvault
+ghcr.io/eona-x/dataspace/control-plane-postgresql-hashicorpvault
+ghcr.io/eona-x/dataspace/data-plane-postgresql-hashicorpvault
+ghcr.io/eona-x/dataspace/identity-hub-postgresql-hashicorpvault
 ```
 
-Those three are what a participant connector runs. The authority-side images
-(federated catalog, catalog filter, issuer service) are built on demand
-rather than on every change — run the workflow manually with `scope: authority` or
-`scope: all`.
+Those three are what a participant connector runs. A push to `main` publishes only them.
+The authority-side images (federated catalog, catalog filter, issuer service) are published
+on a release tag (`X.Y.Z`, which publishes every image), or on demand: run the workflow
+manually with `scope: authority` or `scope: all`.
 
 Tags: `latest` tracks the default branch, `<version>` is published for a release tag,
 and every build is also tagged `sha-<short-sha>`. Images are built for `linux/amd64`
 and `linux/arm64`, with SBOM and build provenance attached.
 
 ```
-docker pull ghcr.io/eona-x/control-plane-postgresql-hashicorpvault:latest
+docker pull ghcr.io/eona-x/dataspace/control-plane-postgresql-hashicorpvault:latest
 ```
 
 Building the same images locally is unchanged:
