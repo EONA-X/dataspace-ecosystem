@@ -29,7 +29,7 @@ import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.ID;
 import static org.eclipse.edc.jsonld.spi.PropertyAndTypeNames.DCAT_DATASET_ATTRIBUTE;
 import static org.eclipse.edc.test.system.TestConstants.DEFAULT_TIMEOUT;
 
-public class AbstractEndToEndTests {
+public abstract class AbstractEndToEndTests {
 
     protected static final ObjectMapper MAPPER = JacksonJsonLd.createObjectMapper();
     protected static final Duration TEST_TIMEOUT = DEFAULT_TIMEOUT;
