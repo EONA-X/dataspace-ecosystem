@@ -1,0 +1,108 @@
+# Common
+
+## Purpose
+
+The `common` domain holds the building blocks reused by every other domain (control-plane, data-plane,
+identity-hub, issuer-service, telemetry-agent, federated-catalog): the database migration framework,
+the DSE ODRL policy functions, the single-participant vault seed, and a few small cross-cutting
+extensions. Nothing here is a runtime on its own; launchers pull these modules in through their
+`build.gradle.kts`.
+
+## Architecture and modules
+
+| Path | Role |
+|------|------|
+| `core/common` | Only contains `core/common/telemetry-record-store`: a default in-memory `TelemetryRecordStore` (testing purposes, per its javadoc). |
+| `spi/common-spi` | DSE constants shared across domains (`CoreConstants`, `MembershipTypes`: DSE namespaces, `FullMember` / `External`). |
+| `spi/migration-spi` | Neutral migration contract: `MigrationRegistry` extension point and the `MigrationSet(moduleName, dataSourceName, location, shared)` record. |
+| [`extensions/common/metrics/custom-micrometer`](metrics/custom-micrometer/README.md) | Micrometer instrumentation with DSE latency SLO buckets. |
+| `extensions/common/migration` | [`flyway-core`](migration/flyway-core/README.md) (runs registered sets with Flyway, optional barrier) and [`migration-shared`](migration/migration-shared/README.md) (set for objects owned by no single store, today `edc_lease`). |
+| [`extensions/common/odrl-policy-did-validation`](odrl-policy-did-validation/README.md) | Adds a `ContractRequest` validator that rejects an `assigner` that is not a DID. |
+| [`extensions/common/participant-context-single-vault-seed`](participant-context-single-vault-seed/README.md) | Single-participant context for a runtime, and seeding of its HashiCorp Vault configuration. |
+| [`extensions/common/policies`](policies/README.md) | DSE ODRL constraint functions (membership, VC claims), IATP scope patch. |
+| [`extensions/common/store/sql/telemetry-store-sql`](store/sql/telemetry-store-sql/README.md) | SQL persistence for telemetry records. |
+| [`extensions/common/vc-revocation-patch`](vc-revocation-patch/README.md) | Registers no-op `RevocationListService`s for `StatusList2021Status` and `BitstringStatusListStatus`: revocation checks are disabled when it is on the classpath. It has no `@Extension` annotation. |
+| `scripts/sql` | Manual SQL scripts under `scripts/sql/migrations/authority` and `scripts/sql/migrations/participant` (see Operations). |
+| `resources` | `resources/openapi` (merged `openapi.yaml` and `yaml/`), `resources/checkstyle.xml`, `resources/suppressions.xml`, `resources/edc-codestyle.editorconfig`. |
+
+### What other domains depend on
+
+Read from the launchers' `build.gradle.kts` (read-only evidence):
+
+- **Migration framework.** Control-plane, data-plane, identity-hub, issuer-service and telemetry-agent
+  PostgreSQL launchers add `extensions/common/migration/flyway-core` and
+  `extensions/common/migration/migration-shared` at runtime, plus their own migration module that
+  implements `spi/migration-spi`. See [flyway-core/README.md](migration/flyway-core/README.md).
+- **Policies.** Used by the control-plane, federated-catalog, federated-catalog-filter and
+  telemetry-service bases and by `core/telemetry-agent-core`. Details in
+  [policies/README.md](policies/README.md).
+- **Vault seed.** Used by the control-plane (via its base), data-plane, issuer-service, telemetry and
+  federated-catalog bases.
+- **DID validation.** Only the control-plane base.
+- **Revocation patch.** Control-plane, identity-hub, issuer-service, federated-catalog(-filter), telemetry-agent and telemetry-service bases.
+- **Telemetry record stores.** `telemetry-store-sql` in the data-plane and telemetry-agent PostgreSQL launchers; the in-memory store in `data-plane-base` and `core/telemetry-agent-core`.
+
+## Configuration
+
+Properties are documented in the module READMEs, next to the code that reads them.
+
+| Module | Properties |
+|--------|------------|
+| [flyway-core](migration/flyway-core/README.md) | `edc.migration.enabled`, `edc.migration.lock.retry.count`, `edc.migration.barrier.expected-modules`, `edc.migration.barrier.timeout-seconds`, `edc.participant.id`, `edc.datasource.<name>.*` |
+| [migration-shared](migration/migration-shared/README.md) | `edc.migration.datasource.shared` |
+| [participant-context-single-vault-seed](participant-context-single-vault-seed/README.md) | `edc.participant.id`, `edc.participant.context.id`, `edc.vault.hashicorp.url`, `.token`, `.folder` |
+| [telemetry-store-sql](store/sql/telemetry-store-sql/README.md) | `edc.datasource.telemetry.record` |
+
+[policies](policies/README.md), [odrl-policy-did-validation](odrl-policy-did-validation/README.md),
+[vc-revocation-patch](vc-revocation-patch/README.md) and [custom-micrometer](metrics/custom-micrometer/README.md)
+define no `@Setting`.
+
+`edc.sql.schema.autocreate` is not defined in this domain. The flyway-core README says it stays `true`, the
+javadoc of `FlywayMigrationRunner` says it is now false. `TODO: confirm`.
+
+## Main flows
+
+### Flyway migration across domains
+
+Each domain's migration module registers a `MigrationSet` in `initialize()`; `flyway-core` runs one
+Flyway pass per datasource in `prepare()`, optionally behind a two-phase barrier so that the shared
+set is applied only once every runtime on the database has applied its own sets. Full description,
+sequence diagram and what a launcher must wire:
+[flyway-core/README.md](migration/flyway-core/README.md).
+
+### ODRL policy evaluation with DID validation
+
+Two independent pieces act at different moments:
+
+1. **At contract request creation** (management API), the validator registered by
+   `extensions/common/odrl-policy-did-validation/src/main/java/org/eclipse/dse/iam/validation/OdrlPolicyDidValidationExtension.java`
+   in `JsonObjectValidatorRegistry` checks the `ContractRequest`: `counterPartyAddress`, `protocol` and
+   `target` are mandatory, `policy` is a mandatory object of type `Offer`, and its `assigner` is
+   mandatory with an `@id` matching `^did:[a-z0-9]+:[^:]+.*$`
+   (`OdrlPolicyDidValidator.java`). Blank values are left to the mandatory check.
+2. **At evaluation time** (catalog, negotiation, transfer, catalog discovery scopes), the constraint
+   functions of `extensions/common/policies` evaluate membership and VC claims, and
+   `IatpPatchExtension` makes the right credential types be requested from the holder. Described in
+   [policies/README.md](policies/README.md); operators and syntax in
+   [docs/reference/odrl-cheat-sheet.md](../../docs/reference/odrl-cheat-sheet.md).
+
+## Operations
+
+- **Migration barrier.** Coordination table `dse_migration_barrier`, polled every 500 ms
+  (`MigrationBarrier.java`); a timeout fails the boot.
+- **History.** One `flyway_schema_history` table per database, shared by every runtime writing to it.
+- **Disabling.** `edc.migration.enabled=false` skips all migrations (debugging only).
+- **Manual scripts.** `scripts/sql/migrations/authority/eclipse-edc-0140.sql`,
+  `scripts/sql/migrations/authority/dse-add-groups-in-mebmership-attestation.sql` (the "mebmership"
+  spelling is the real file name) and `scripts/sql/migrations/participant/eclipse-edc-0140.sql`. They
+  are not referenced by any code and are separate from the Flyway sets. `TODO: confirm` when and by
+  whom they are run.
+- **Revocation.** With `vc-revocation-patch` on the classpath, status-list revocation checks always
+  pass; confirm this is intended per environment (`TODO: confirm`).
+- **Boot budget.** Probe and lock-wait sizing is in [flyway-core/README.md](migration/flyway-core/README.md).
+
+## References
+
+- Module READMEs: see the table in "Architecture and modules". They follow `docs/templates/MODULE_README_TEMPLATE.md`.
+- [ODRL cheat sheet](../../docs/reference/odrl-cheat-sheet.md)
+- Checkstyle: the root `build.gradle.kts` points to `resources/checkstyle-suppressions.xml` while the file in the repository is `resources/suppressions.xml`. `TODO: confirm` which is intended; not changed here.

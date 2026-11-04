@@ -42,7 +42,7 @@ public class JwsTokenGenerationService implements TokenGenerationService {
     }
 
     // participantContextId is unused: this runtime signs on behalf of a single, fixed
-    // participant (see EDC_UPGRADE_GUIDE_0.14.0_to_0.15.0.md, Category 2), so key resolution
+    // participant (see docs/devlog/2026-09-11-edc-0.15-upgrade-guide.md, Category 2), so key resolution
     // never needs to be scoped per-participant the way a multi-tenant runtime would.
     @Override
     public Result<TokenRepresentation> generate(String participantContextId, String privateKeyId, TokenDecorator... decorators) {

@@ -9,13 +9,24 @@ exclude = [
   "extensions/common/store/sql/telemetry-store-sql/README.md",
   "extensions/data-plane/data-plane-data-consumption-metrics/README.md",
   "site/README.md",
+  # Template with placeholders, not a published page.
+  "docs/templates/DOMAIN_README_TEMPLATE.md",
+  "docs/templates/MODULE_README_TEMPLATE.md",
 ]
 
 [[section]]
 title = "Overview"
 pages = [
   { path = "README.md", title = "Dataspace Ecosystem" },
-  { path = "EDC_UPGRADE_GUIDE_0.14.0_to_0.15.0.md", title = "EDC upgrade 0.14.0 to 0.15.0" },
+  { path = "docs/README.md", title = "Documentation guide" },
+]
+
+[[section]]
+title = "Devlog"
+pages = [
+  { path = "docs/devlog/2026-09-11-edc-0.15-upgrade-guide.md", title = "2026-09-11: EDC upgrade 0.14.0 to 0.15.0" },
+  { path = "docs/devlog/2026-09-09-dsp-endpoint-resolution-and-edr-storage.md", title = "2026-09-09: DSP endpoint resolution and EDR storage" },
+  { path = "docs/devlog/2026-07-01-edc-0.15-migration-note.md", title = "2026-07-01: EDC 0.15.0 migration note" },
 ]
 
 [[section]]
@@ -31,10 +42,14 @@ title = "Extensions"
 [[section.group]]
 title = "Common"
 pages = [
+  "extensions/common",
   "extensions/common/policies",
   "extensions/common/metrics/custom-micrometer",
   "extensions/common/migration/flyway-core",
   "extensions/common/migration/migration-shared",
+  "extensions/common/odrl-policy-did-validation",
+  "extensions/common/participant-context-single-vault-seed",
+  "extensions/common/vc-revocation-patch",
 ]
 
 [[section.group]]
@@ -54,8 +69,32 @@ pages = [
 [[section.group]]
 title = "Identity hub & issuer"
 pages = [
+  "extensions/identity-hub",
+  "extensions/identity-hub/did-web-parser",
+  "extensions/identity-hub/identity-hub-iatp",
   "extensions/identity-hub/identity-hub-migration",
+  "extensions/identity-hub/participant-activation-healer",
+  "extensions/identity-hub/superuser-seed",
+  "launchers/identity-hub/identity-hub-base",
+  "launchers/identity-hub/identity-hub-postgresql-hashicorpvault",
+  "extensions/issuer-service",
+  "extensions/issuer-service/domain-attestation-api",
+  "extensions/issuer-service/domain-attestation-store-sql",
+  "extensions/issuer-service/membership-attestation-api",
+  "extensions/issuer-service/membership-attestation-store-sql",
   "extensions/issuer-service/issuer-service-migration",
+  "spi/issuer-service-spi",
+  "launchers/issuer-service/issuer-service-base",
+  "launchers/issuer-service/issuer-service-postgresql-hashicorpvault",
+]
+
+[[section]]
+title = "Reference"
+pages = [
+  { path = "docs/credentials", title = "Credentials" },
+  "docs/credentials/flows/attestation-issuance.md",
+  "docs/credentials/flows/catalog-discovery-filter.md",
+  "docs/reference/odrl-cheat-sheet.md",
 ]
 
 [[section]]
@@ -74,5 +113,4 @@ pages = [
   "SECURITY.md",
   "DISCLAIMER.md",
   "NOTICE.md",
-  "docs/upstream_contribution/serialization_claims_db.md",
 ]

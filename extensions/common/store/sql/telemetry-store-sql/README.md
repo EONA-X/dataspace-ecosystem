@@ -1,14 +1,18 @@
-# SQL Asset
+# SQL Telemetry Record
 
-Provides SQL persistence for telemetry record.
+## Purpose
 
+Provides SQL persistence for telemetry records (`TelemetryRecordStore`).
 
+## Usage
 
-## Prerequisites
+Class: `org.eclipse.edc.telemetry.store.sql.SqlTelemetryRecordStoreExtension` ("SQL Telemetry Record
+Store"). It provides `TelemetryRecordStore` and uses the PostgreSQL statements in
+`schema/postgres/PostgresTelemetryRecordStatements.java` unless another `TelemetryRecordStatements` is
+injected. Used by the data-plane and telemetry-agent PostgreSQL launchers.
 
-Please apply this [schema](src/main/resources/telemetry-record-schema.sql) to your SQL database.
-
-## Entity Diagram
+Apply this [schema](src/main/resources/telemetry-record-schema.sql) to your SQL database before the first
+start. The PlantUML source of the diagram is in [docs/er.puml](docs/er.puml).
 
 ```plantuml
 @startuml
@@ -25,15 +29,21 @@ entity edc_telemetry_record {
   --
 }
 @enduml
-
 ```
-
--->
 
 ## Configuration
 
-| Key                             | Description                       | Mandatory | 
-|:--------------------------------|:----------------------------------|-----------|
-| edc.datasource.telemetry.record | Datasource used by this extension | X         |
+| Property | Default | Description | Source file |
+|----------|---------|-------------|-------------|
+| `edc.datasource.telemetry.record` | `default` (`DataSourceRegistry.DEFAULT_DATASOURCE`) | Datasource used by this extension. | `src/main/java/org/eclipse/edc/telemetry/store/sql/SqlTelemetryRecordStoreExtension.java` |
 
+## Tests
 
+`src/test/java/org/eclipse/edc/telemetry/store/sql/PostgresTelemetryRecordStoreTest.java`. Run with
+`./gradlew :extensions:common:store:sql:telemetry-store-sql:test`. It is a `@ComponentTest` using
+`PostgresqlStoreSetupExtension`, so it needs a PostgreSQL instance (`TODO: confirm` how the test
+environment provides it).
+
+## References
+
+- Domain README: [common](../../../README.md).

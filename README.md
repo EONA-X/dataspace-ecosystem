@@ -32,7 +32,7 @@ The repository is structured as follows:
 ```
 .
 ├─ core/                # Default implementations
-├─ docs/                # Additional documentation assets
+├─ docs/                # Additional documentation (see docs/README.md)
 ├─ extensions/          # Optional runtime features (providers, auth, connectors)
 ├─ externalLibs/        # Libraries used for building images
 ├─ gradle/              # Gradle Wrapper
@@ -88,6 +88,28 @@ the implementation of different service providers that can be plugged into the s
 
 The System Test module includes integration tests that verify the interactions between different components of the
 system. These tests ensure that the system works as a whole.
+
+### 3.2 Documentation
+
+Documentation layout, the domain README template and the navigation rules are described in
+[docs/README.md](docs/README.md).
+
+Domain READMEs (`planned` means the README does not exist yet and will be added by its domain task; `done` means it exists):
+
+| Domain | README | Status |
+|--------|--------|--------|
+| Control plane | `extensions/control-plane/README.md` | planned |
+| Data plane | `extensions/data-plane/README.md` | planned |
+| Identity hub | `extensions/identity-hub/README.md` | done |
+| Issuer service | `extensions/issuer-service/README.md` | planned |
+| Federated catalog | `extensions/federated-catalog/README.md` | planned |
+| Agreements | `extensions/agreements/README.md` | planned |
+| Telemetry | `docs/telemetry/README.md` | planned |
+| Kafka proxy | `docs/kafka-proxy/README.md` | planned |
+| Credentials | `docs/credentials/README.md` | planned |
+| Common (policies, migration, metrics) | `extensions/common/README.md` | planned |
+
+The exact list of ten domains is defined by epic #1138 (TODO: confirm).
 
 ## 4. Technology Stack
 

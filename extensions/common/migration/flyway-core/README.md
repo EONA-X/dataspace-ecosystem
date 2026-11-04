@@ -1,5 +1,7 @@
 # Flyway Core
 
+## Purpose
+
 Applies the migrations contributed by the migration modules on the runtime classpath, using Flyway.
 
 The module is named after the engine on purpose: Flyway's semantics — versioned scripts, a
@@ -71,6 +73,39 @@ The ordering rests on two injections, both load-bearing and neither obvious from
 `FlywayMigrationExtensionTest.injectsSqlSchemaBootstrapper_toRunAfterSchemaAutocreate` guards the
 first one, since nothing else in the code would fail if the field disappeared.
 
+## What `prepare()` does, and what a launcher must wire
+
+`FlywayMigrationExtension.prepare()`:
+
+1. `edc.migration.enabled=false`: logs a warning and stops. No registered set: nothing to do.
+2. Groups the locations per datasource, so each database gets one Flyway run and one
+   `flyway_schema_history`. Placeholder `participantContextId` is taken from `edc.participant.id`.
+3. **Without barrier** (`edc.migration.barrier.expected-modules` empty): one Flyway run per datasource
+   over every registered location, shared included.
+4. **With barrier**, per datasource:
+   1. migrate the non-shared locations of this runtime;
+   2. signal on table `dse_migration_barrier` with the signal key, i.e. the `moduleName` of every
+      non-shared set joined with `+` (sorted, distinct);
+   3. wait, polling every 500 ms, until every key listed in
+      `edc.migration.barrier.expected-modules` has signaled, or fail after
+      `edc.migration.barrier.timeout-seconds`;
+   4. migrate the combined locations, shared set included.
+
+The datasource is built directly from `edc.datasource.<name>.url|user|password` (vault first, then
+config), not through `DataSourceRegistry`.
+
+A launcher must add:
+
+- `flyway-core` and `migration-shared` as `runtimeOnly` dependencies, plus the domain's migration
+  module (for example `extensions/control-plane/control-plane-migration`), which registers its own
+  non-shared set. Without `flyway-core` the `MigrationRegistry` injection is unresolved and the boot fails.
+- When several runtimes share a database, `edc.migration.barrier.expected-modules` set to the signal
+  keys of all of them (a runtime carrying two non-shared sets, such as the issuer-service with
+  `identity-hub-migration`, uses one `A+B` key).
+
+Source files: `spi/migration-spi` (`MigrationRegistry`, `MigrationSet`), `FlywayMigrationExtension`,
+`MigrationBarrier`, and `SharedMigrationExtension` in `migration-shared`.
+
 ## Why it works this way
 
 EDC creates its schema at boot through `SqlSchemaBootstrapper`, and every upstream DDL resource uses
@@ -84,7 +119,7 @@ and the runtime fails later with a column-not-found error.
   problem the same way, in
   [`database-schema-migration-connector`](https://github.com/Mobility-Data-Space/mds-edc/tree/main/extensions/database-schema-migration-connector).
 - **`edc.sql.schema.autocreate` stays `true`.** The application keeps creating tables; Flyway only
-  applies deltas. Owning the whole schema in Flyway would mean copying the 29 upstream DDL resources
+  applies deltas. Owning the whole schema in Flyway would mean copying the upstream DDL resources (23 in `UpstreamSchemaFixtureTest`)
   into DSE and re-synchronising them on every EDC upgrade.
 - **One `flyway_schema_history` per database, shared by every runtime writing to it.** On UAT one
   database is written by up to five runtimes, all in schema `public`. A history table per runtime
@@ -112,7 +147,18 @@ rules below.
 |---|---|---|
 | `edc.migration.enabled` | `true` | When false, nothing is applied. For debugging a failing migration, not for normal operation. |
 | `edc.migration.lock.retry.count` | `50` | Flyway lock retries, one second apart. Runtimes sharing a database serialise on this lock, so it must cover the slowest of them booting. See the boot budget below before changing it. |
+| `edc.migration.barrier.expected-modules` | empty | Comma-separated signal keys of every runtime sharing the database. When set, each runtime applies its non-shared sets, waits on table `dse_migration_barrier` for all listed keys, then applies the shared set. Unset: single pass. |
+| `edc.migration.barrier.timeout-seconds` | `120` | How long to wait for the barrier before failing the boot. |
 | `edc.participant.id` | — | Exposed to migrations as the `${participantContextId}` placeholder. |
+| `edc.migration.datasource.<set>` | `default` | Datasource a migration set is applied to, one setting per set (`controlplane`, `dataplane`, `identityhub`, `issuerservice`, `telemetryagent`; `shared` is documented in [migration-shared](../migration-shared/README.md)). Defined in each `*MigrationExtension`. |
+
+Implementation details, from `FlywayMigrationRunner` and `MigrationBarrier`:
+
+- Flyway `clean` is disabled (`cleanDisabled(true)`).
+- On an empty database, concurrent runtimes can race on the baseline; the runner retries up to 5 times,
+  200 ms apart (`BASELINE_RACE_RETRIES`).
+- The barrier table `dse_migration_barrier` has the columns `module_name` and `signaled_at`; waiting
+  runtimes poll it every 500 ms.
 
 ## Boot budget in Kubernetes
 
@@ -163,7 +209,7 @@ drops, so the next pod may wait it out.
 ## Worked example: a feature that changes the schema
 
 Say the telemetry record has to carry a billing reference. The table is `edc_telemetry_record`, owned
-by DSE's own `extensions/common/store/sql/telemetry-store-sql`.
+by DSE's own `extensions/common/store/sql/telemetry-store-sql` (DDL) and migrated by `data-plane-migration`.
 
 **The rule to internalise: a schema change lands in two places.** The DDL resource handles databases
 that do not exist yet; the migration handles the ones that already do. Each one alone passes in one
@@ -188,10 +234,11 @@ CREATE TABLE IF NOT EXISTS edc_telemetry_record
 
 ### 2. Add the migration — for databases that already exist
 
-Because DSE owns this store, the migration set lives inside the store module rather than in a
-separate one. Separate modules exist only for upstream stores, which cannot be modified.
+The store is DSE's own, but `edc_telemetry_record` is owned by `data-plane-migration`, which already
+registers the `db/migration/data-plane` location. The migration goes there, not in the store module
+(`telemetry-store-sql` has no `MigrationSet` and no `db/migration` folder).
 
-`extensions/common/store/sql/telemetry-store-sql/src/main/resources/db/migration/telemetry-record/V20260810.1__add_billing_reference.sql`:
+`extensions/data-plane/data-plane-migration/src/main/resources/db/migration/data-plane/V20260810.1__add_billing_reference.sql`:
 
 ```sql
 -- Nullable, so no backfill and no NOT NULL to enforce: existing records predate billing references
@@ -207,9 +254,11 @@ If the column had to be `NOT NULL`, the migration would be three statements, in 
 nullable, backfill every existing row, then enforce the constraint. Enforcing it before the backfill
 fails on any database that holds data — which is every database except a developer's.
 
-### 3. Register the set
+### 3. Register the set — only when the table has no migration set yet
 
-In `SqlTelemetryRecordStoreExtension`:
+Here nothing is to register: `DataPlaneMigrationExtension` already does it in `initialize()`. For a
+store that has no set yet, register one in `initialize()` (`prepare()` is too late, migrations have
+already run):
 
 ```java
 @Inject
@@ -217,16 +266,19 @@ private MigrationRegistry migrationRegistry;
 
 @Override
 public void initialize(ServiceExtensionContext context) {
-    migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, "classpath:db/migration/telemetry-record"));
+    migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, "classpath:db/migration/<set>", false));
     ...
 }
 ```
 
-Registration must happen in `initialize()`: `prepare()` is too late, migrations have already run.
 Add `implementation(project(":spi:migration-spi"))` to the module's `build.gradle.kts`, and
 `runtimeOnly(project(":extensions:common:migration:flyway-core"))` to every launcher that carries
 the store — without the core module on the classpath the registry does not exist and the runtime
 fails to boot on an unresolved injection.
+
+A new non-shared set with a new `moduleName` changes the runtime's barrier signal key
+(`FlywayMigrationExtension.buildSignalKey`: the sorted, `+`-joined module names). Update
+`edc.migration.barrier.expected-modules` on every runtime sharing the database, or the barrier times out.
 
 ### 4. Update the ER diagram
 
@@ -254,17 +306,20 @@ which is what a hardcoded list gets wrong: it stays green while being silently i
 
 | Test | What it would catch | Runs |
 |---|---|---|
-| `MigrationConventionTest` | A version that is not `V<YYYYMMDD>.<n>`, or two modules using the same version — fatal at boot on any database carrying both, and invisible in a single module's diff. | unit |
+| `MigrationConventionTest` | A version that is not `V<YYYYMMDD>.<n>`, a placeholder used by scripts that no runtime supplies, a migration setting under `edc.datasource.`, or two modules using the same version — fatal at boot on any database carrying both, and invisible in a single module's diff. | unit |
 | `UpstreamSchemaFixtureTest` | An EDC upgrade changing the DDL without the fixtures and migrations following. Everything below would stay green while testing a schema no deployment has. | unit |
 | `PostgresMigrationReplayTest` | A statement that is not idempotent. Flyway cannot catch this: it records a version once applied and never re-executes it. The test applies every script twice, outside Flyway, from both starting shapes. | CI `test:integration` |
 | `PostgresFlywayMigrationTest` | A migrated database diverging from a freshly created one, in columns, constraints or indexes; a backfill missing rows; two runtimes with different sets or booting concurrently; a copy of a migration that drifted. | CI `test:integration` |
+| `PostgresMigrationBarrierTest` | The barrier misbehaving: a runtime not released once every expected key has signaled, a race on creating `dse_migration_barrier`, no failure on timeout, no immediate return when the barrier is not needed. | CI `test:integration` |
+| `PostgresBaselineMigrationTest` | The 0.14.0 baseline diverging from the upstream fixture, on an empty and on an existing database (two of its tests are `known-limitation`, see below). | CI `test:integration` |
+| `FlywayMigrationExtensionTest`, `MigrationRegistryImplTest`, `MigrationScriptsTest` | Extension wiring (grouping per datasource, signal key), registry behavior, and discovery of migration scripts from the source tree. | unit |
 
-The two fixtures under `src/test/resources/fixtures/` are the real upstream DDL plus the matching DSE
+The schema fixtures under `src/test/resources/fixtures/` (`schema-0.14.sql`, `schema-0.15.sql`, `seed-0.14.sql`) are the real upstream DDL plus the matching DSE
 `telemetry-record-schema.sql`. `schema-<edc version>.sql` is checked against the store jars on the
 test classpath, so it cannot drift from the version being built; when the check fails it writes the
 regenerated content to `build/reports/` for you to diff and copy over. The fixture for a version the
-build does not depend on — `schema-0.15.sql` while the branch is on 0.14 — is assembled by hand from
-the corresponding tag and starts being verified when the EDC version is bumped.
+build does not depend on — today `schema-0.14.sql`, since the build is on EDC 0.15.0 — is assembled by hand from
+the corresponding tag and is not verified against the jars.
 
 `seed-0.14.sql` holds rows in the old shape: on an empty database a backfill touches nothing and the
 `SET NOT NULL` that follows passes whatever the backfill does.
@@ -310,16 +365,16 @@ just be an oversight.
 
 | Runtime | Migration set | Tables it owns |
 |---|---|---|
-| control-plane | `control-plane-migration` | transfer process, negotiation, agreement, asset, policy, contract definition, EDR |
-| data-plane | `data-plane-migration` | data plane, data plane instance, telemetry record |
-| identity-hub | `identity-hub-migration` | credential resource, keypair, DID, participant context, STS client, credential offer, holder credential request |
-| issuer-service | `issuer-service-migration` **and** `identity-hub-migration` | holders, issuance process — plus the seven tables above, which both SQL BOMs declare |
+| control-plane | `control-plane-migration` | transfer process, negotiation, agreement, asset, policy, contract definition, EDR, policy monitor, JTI validation, agreement retirement, data plane instance |
+| data-plane | `data-plane-migration` | data plane, data plane instance, telemetry record, access token data, EDR entry |
+| identity-hub | `identity-hub-migration` | credential resource, keypair, DID, participant context, STS client, credential offer, holder credential request (`edc_jti_validation` is also created here, in the control-plane and in the issuer-service) |
+| issuer-service | `issuer-service-migration` **and** `identity-hub-migration` | holders, issuance process, attestation definitions, credential definitions, domain attestation, membership attestation — plus the seven tables above, which both SQL BOMs declare |
 | — all of the above — | `migration-shared` | `edc_lease`, declared by nine upstream store modules and owned by none |
 | federated-catalog | none | No DDL change between EDC 0.14.0 and 0.15.0. |
 | telemetry-agent | `telemetry-agent-migration` **and** `migration-shared` | No table -- see below. Carries `migration-shared` too, so it blocks on the reshape the same way the four runtimes above do, not just on the barrier's phase-1 signal. |
 | telemetry-service, -storage, -csv-manager | none | Their schemas are DSE's own, so an EDC upgrade cannot change them. They need a set the day *we* change one — see the worked example above. |
 
-Two consequences worth keeping in mind:
+Three consequences worth keeping in mind:
 
 - **The issuer-service carries the identity-hub set.** Five upstream store modules
   (`identity-hub-credentials`, `-did`, `-keypair`, `-participantcontext`, `sts-client`) sit in both
@@ -337,7 +392,7 @@ Two consequences worth keeping in mind:
 
 ### Destructive steps, and why they are accepted
 
-Migrations here are idempotent and additive with three exceptions, each of which discards data:
+Migrations here are idempotent and additive with three data-discarding exceptions (dropping an index or a constraint discards no data and is not listed):
 
 | Statement | Why it is safe |
 |---|---|
@@ -347,3 +402,8 @@ Migrations here are idempotent and additive with three exceptions, each of which
 
 The last one is the one to re-check before the 0.15 rollout: it is the only case where a column
 holding a pointer to vault material is dropped rather than migrated.
+
+## References
+
+- Domain README: [common](../../README.md).
+- [migration-shared](../migration-shared/README.md): the shared migration set.

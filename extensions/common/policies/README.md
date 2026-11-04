@@ -1,5 +1,7 @@
 # DSE Policy Evaluation
 
+## Purpose
+
 EDC extension providing DSE-specific ODRL constraint functions (membership, generic VC claims, list-valued claims via `HAS_PART`) and the plumbing needed for those constraints to actually receive the Verifiable Credentials they evaluate, across contract negotiation, transfer, and the authority's federated catalog visibility filter.
 
 ## Table of Contents
@@ -15,6 +17,7 @@ EDC extension providing DSE-specific ODRL constraint functions (membership, gene
 - [Wiring / Deployment](#wiring--deployment)
 - [Testing](#testing)
 - [Functional / Live Testing](#functional--live-testing)
+- [References](#references)
 
 ## Overview
 
@@ -46,7 +49,7 @@ Both namespaces must be bound: EDC's `ScopeFilter` drops a constraint whose left
 
 ## How It Works
 
-Three constraint functions, all extending `AbstractDynamicCredentialConstraintFunction` (a thin base delegating to `CredentialsUtils` — the module's shared, static-method-only home for `getCredentialList` — reads the `"vc"` claim off the `ParticipantAgent`, i.e. the credentials already verified and attached earlier in the request pipeline — plus `parseListEncodedClaim`, `evaluateClaims`/`evaluateField`/`evaluateCollectionField`, `sanitizeClaims`, and `sanitizeLeftOperand`, used by the two claim-path-based functions below and, directly, by `NonFullMemberDefaultDenyValidator`):
+Three constraint functions, all extending `AbstractDynamicCredentialConstraintFunction` (a thin base delegating to `CredentialsUtils` — the module's shared, static-method-only home for `getCredentialList` — reads the `"vc"` claim off the `ParticipantAgent`, i.e. the credentials already verified and attached earlier in the request pipeline — plus `parseListEncodedClaim`, `evaluateClaims`/`evaluateField`/`evaluateCollectionField`, `sanitizeClaims`, and `sanitizeLeftOperand`, used by the two claim-path-based functions below and, through `getCredentialList` and `evaluateClaims`, by `NonFullMemberDefaultDenyValidator`):
 
 - **`MembershipConstraintFunction`** — left-operand `eox-policy:Membership`, right-operand must be the literal `"active"`; passes if the participant holds *any* `MembershipCredential`, regardless of claim content.
 - **`JsonPathCredentialConstraintFunction`** — left-operand `eox-policy:GenericClaim.$.<CredentialType>.<dotted.claim.path>`; supports `EQ`/`NEQ`/`IN`/`HAS_PART`/`IS_NONE_OF` against the named claim inside that credential type's `credentialSubject`.
@@ -56,7 +59,7 @@ For any claim value that is a `String`, `CredentialsUtils.evaluateClaims` (used 
 
 `IS_NONE_OF` (`odrl:isNoneOf`) is the deny-list counterpart of `IN` (`odrl:isPartOf`), and takes the same right-operand forms (a `List`, or an array string such as `['a','b']`). On a scalar claim it passes when the value is not in the list; on a list claim it passes when the two are disjoint (no value of the claim is in the list), e.g. `eox-policy:GenericClaim.$.MembershipCredential.groups` `odrl:isNoneOf` `['SANCTIONED']`. Like every other operator it fails closed: a missing credential or claim, or an empty right-operand list, does not satisfy the constraint.
 
-**`NonFullMemberDefaultDenyValidator`** is a `PolicyValidatorRule<C>` (not a constraint function — pre-evaluation gate registered via `PolicyEngine.registerPreValidator`, since a constraint function only runs when a policy's leftOperand matches, and this needs to deny when a constraint is *absent*). It inverts the default outcome for non-`FullMember` participants: a dataset's policy implicitly allows any participant satisfying it unless this rule denies first. `membershipType == "FullMember"` → unaffected. `membershipType` present and not `"FullMember"` → denied unless the dataset's policy declares a top-level `AtomicConstraint` `eox-policy:RestrictedDiscoveryClaim.$.MembershipCredential.membership.membershipType EQ "<that type>"` (a constraint nested in a `MultiplicityConstraint`, or using any other operator, doesn't count). The allow constraint is recognised in both namespaces. No `MembershipCredential` presented at all → hard-denied, allow never overrides this. Registered against `CatalogDiscoveryPolicyContext`, `ContractNegotiationPolicyContext`, and `TransferProcessPolicyContext` in `PolicyEvaluationExtension.registerPreValidators()` — deliberately not against `CatalogPolicyContext`/`CATALOG_SCOPE` (see the `CatalogDiscoveryConstraintFunction` scope-binding note above) and not wired into `IatpPatchExtension`.
+**`NonFullMemberDefaultDenyValidator`** is a `PolicyValidatorRule<C>` (not a constraint function — pre-evaluation gate registered via `PolicyEngine.registerPreValidator`, since a constraint function only runs when a policy's leftOperand matches, and this needs to deny when a constraint is *absent*). It inverts the default outcome for non-`FullMember` participants: a dataset's policy implicitly allows any participant satisfying it unless this rule denies first. `membershipType == "FullMember"` → unaffected. `membershipType` absent from the `MembershipCredential`, or present and not `"FullMember"` → denied unless the dataset's policy declares a top-level `AtomicConstraint` `eox-policy:RestrictedDiscoveryClaim.$.MembershipCredential.membership.membershipType EQ "External"` (`MembershipTypes.EXTERNAL`; the right operand is compared with this constant, not with the participant's own `membershipType`, so this allow admits every non-`FullMember` type; a constraint nested in a `MultiplicityConstraint`, or using any other operator, doesn't count). The allow constraint is recognised in both namespaces. No `MembershipCredential` presented at all → hard-denied, allow never overrides this. Registered against `CatalogDiscoveryPolicyContext`, `ContractNegotiationPolicyContext`, and `TransferProcessPolicyContext` in `PolicyEvaluationExtension.registerPreValidators()` — deliberately not against `CatalogPolicyContext`/`CATALOG_SCOPE` (see the `CatalogDiscoveryConstraintFunction` scope-binding note above) and not wired into `IatpPatchExtension`.
 
 Separately, `IatpPatchExtension` registers a `DefaultScopeExtractor` post-validator on every relevant `RequestPolicyContext` (catalog, negotiation, transfer, catalog-discovery, telemetry), forcing the DCP presentation request to always ask for `VerifiableCredential:read` — without this, a participant presenting only the VC types upstream's own scope inference decided to ask for might never hand over the `MembershipCredential`/`groups` claim these constraint functions need.
 
@@ -88,7 +91,7 @@ extensions/common/policies/
 └── src/test/java/org/eclipse/dse/iam/{core,policy}/
 ```
 
-Dependencies (`build.gradle.kts`): `spi/common-spi`, `spi/telemetry-service-spi`, `spi/federated-catalog-filter-spi` (all `api`, since `CatalogDiscoveryPolicyContext` and the telemetry request-context type cross module boundaries), plus `edc.spi.{participant,catalog,contract,core,jwt,jsonld,policy.engine,identitytrust}`.
+Dependencies (`build.gradle.kts`): `spi/common-spi`, `spi/telemetry-service-spi`, `spi/federated-catalog-filter-spi` and `edc.spi.jsonld` (all `api`, since `CatalogDiscoveryPolicyContext` and the telemetry request-context type cross module boundaries), plus `implementation` on `edc.spi.{participant,catalog,contract,core,jwt,policy.engine,identitytrust}`, `edc.identitytrust.core` and `edc.lib.util`.
 
 ## Usage
 
@@ -178,7 +181,7 @@ There is no `Monitor` logging in this module (the `Monitor` injected into `Polic
 - Left-operand path with fewer than two dot-separated segments
 - Operator not supported for the claim's actual shape (e.g. `EQ` on a list claim, or anything but `HAS_PART`/`IS_NONE_OF` on a list)
 - Empty `IN` or `IS_NONE_OF` right-operand, reported as `Right operand of <operator> must list at least one value.` (an empty deny-list fails closed instead of admitting everyone)
-- Malformed `IN` right-operand (not a `List` and not a bracketed array string)
+- Malformed `IN` right-operand (not a `List` and not a bracketed array string), reported by `JsonPathCredentialConstraintFunction` (`GenericClaim`) only: `CatalogDiscoveryConstraintFunction` parses leniently, turns bad input into an empty list, and then fails with the "must list at least one value" error
 
 ## Wiring / Deployment
 
@@ -189,9 +192,13 @@ Included in the Gradle build (`settings.gradle.kts`) and pulled into every launc
 // launchers/federated-catalog/federated-catalog-base/build.gradle.kts
 // launchers/federated-catalog-filter/federated-catalog-filter-base/build.gradle.kts
 // launchers/telemetry-service/telemetry-service-base/build.gradle.kts
+// launchers/telemetry-agent/telemetry-agent-base/build.gradle.kts
 runtimeOnly(project(":extensions:common:policies"))
 
 // core/telemetry-agent-core/build.gradle.kts
+implementation(project(":extensions:common:policies"))
+
+// extensions/federated-catalog/filter/build.gradle.kts
 implementation(project(":extensions:common:policies"))
 ```
 
@@ -239,7 +246,7 @@ POST/PUT .../issueradmin/v1alpha/participants/<issuer_did_b64>/attestation-membe
 ```
 (POST if the holder has no attestation record yet, PUT — same body — if it already exists; the admin API returns 409 on POST in that case.)
 
-The mapping change is not retroactive: VCs already sitting in `credential_resource` were issued under the old mapping and permanently lack `groups`. Since `AbstractDynamicCredentialConstraintFunction.getCredentialList` picks the first `MembershipCredential` it finds for a holder with no ordering, a pre-migration VC left in place can keep winning policy evaluation over a freshly re-issued one. Every holder needs its old `MembershipCredential`(s) purged and re-requested after the mapping fix:
+The mapping change is not retroactive: VCs already sitting in `credential_resource` were issued under the old mapping and permanently lack `groups`. Since `getCredentialList` returns the holder's whole VC list with no ordering, and `JsonPathCredentialConstraintFunction`, `CatalogDiscoveryConstraintFunction` and `NonFullMemberDefaultDenyValidator` take the first matching credential (`findFirst`), a pre-migration VC left in place can keep winning policy evaluation over a freshly re-issued one. Every holder needs its old `MembershipCredential`(s) purged and re-requested after the mapping fix:
 
 ```
 GET .../identity/v1alpha/participants/<holder_did_b64>/credentials?type=MembershipCredential
@@ -282,7 +289,7 @@ Unit tests prove the constraint logic in isolation (in-memory `ParticipantAgent`
 
 ### Reasoning
 
-`groups` is a Postgres `text[]` column (`membership_attestation.groups`). Upstream's generic `DatabaseAttestationSource` reads it via `ResultSet.getString()`, which returns the raw array-literal text (`{EMDS,TOUR}`), not a list — the exact case `parseListEncodedClaim` exists to handle. To actually exercise that code path (not just the unit-test fixture), the playground's `attestation_definitions.attestation_type` was reset to upstream's plain `"database"` (an earlier attempt at fixing this at the attestation-source layer, via a `dse-database` decorator extension, was removed once the evaluator-side fix made it redundant), the `MembershipCredential`s were re-issued so `groups` would genuinely be re-serialized as the raw Postgres literal, and the real transfer flow was run end to end.
+The playground's `membership_attestation.groups` was a Postgres `text[]` column at the time of this test. The schema now in this repository (`membership-attestation-schema.sql`) defines `groups` as `varchar` with default `'[]'`, stored as a JSON array string, so the raw array-literal case below does not match the current in-repo store. Upstream's generic `DatabaseAttestationSource` reads it via `ResultSet.getString()`, which returns the raw array-literal text (`{EMDS,TOUR}`), not a list — the exact case `parseListEncodedClaim` exists to handle. To actually exercise that code path (not just the unit-test fixture), the playground's `attestation_definitions.attestation_type` was reset to upstream's plain `"database"` (an earlier attempt at fixing this at the attestation-source layer, via a `dse-database` decorator extension, was removed once the evaluator-side fix made it redundant), the `MembershipCredential`s were re-issued so `groups` would genuinely be re-serialized as the raw Postgres literal, and the real transfer flow was run end to end.
 
 ### Scenarios covered
 
@@ -301,3 +308,9 @@ Negotiation + transfer run end-to-end for --policy-type groups-emds and --policy
 ```
 
 All three scenarios above passed against the real deployment, confirming `parseListEncodedClaim` behaves the same live as asserted by the unit tests — the risk the unit tests alone couldn't cover (real Postgres array-literal serialization, real DCP presentation, real policy evaluation against a live negotiation) is now closed.
+
+
+## References
+
+- Domain README: [common](../README.md), section "ODRL policy evaluation with DID validation".
+- [ODRL cheat sheet](../../../docs/reference/odrl-cheat-sheet.md): operators and syntax.
