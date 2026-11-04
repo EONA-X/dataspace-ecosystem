@@ -13,6 +13,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
 
@@ -39,10 +41,8 @@ class PostgresMigrationBarrierTest {
             };
 
             List<Future<Void>> results = executor.invokeAll(List.of(controlPlane, dataPlane));
-            // get() rethrows if either call failed or timed out -- that is the assertion.
-            for (Future<Void> result : results) {
-                result.get();
-            }
+            // get() rethrows if either call failed or timed out.
+            assertThat(results).hasSize(2).allSatisfy(result -> assertThatCode(result::get).doesNotThrowAnyException());
         } finally {
             executor.shutdownNow();
         }
@@ -61,9 +61,8 @@ class PostgresMigrationBarrierTest {
                 return null;
             }).toList();
 
-            for (Future<Void> result : executor.invokeAll(calls)) {
-                result.get();
-            }
+            List<Future<Void>> results = executor.invokeAll(calls);
+            assertThat(results).hasSize(modules.size()).allSatisfy(result -> assertThatCode(result::get).doesNotThrowAnyException());
         } finally {
             executor.shutdownNow();
         }
@@ -83,7 +82,8 @@ class PostgresMigrationBarrierTest {
     void blockUntilSiblingsFinishNonSharedMigrations_returnsImmediately_whenThisModuleIsAllThatsExpected() {
         var database = PostgresTestDatabase.createEmpty();
 
-        // No exception, no timeout: reaching the end of this test method is the assertion.
-        barrier.blockUntilSiblingsFinishNonSharedMigrations(database.dataSource(), "control-plane", Set.of("control-plane"), Duration.ofSeconds(1));
+        assertThatCode(() -> barrier.blockUntilSiblingsFinishNonSharedMigrations(
+                database.dataSource(), "control-plane", Set.of("control-plane"), Duration.ofSeconds(1)))
+                .doesNotThrowAnyException();
     }
 }
