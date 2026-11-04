@@ -26,7 +26,7 @@ import static org.eclipse.edc.identityhub.spi.authentication.ServicePrincipal.RO
 
 public class ParticipantContextSeedExtension implements ServiceExtension {
 
-    public static final String NAME = "Root User Seeding";
+    public static final String EXTENSION_NAME = "Root User Seeding";
 
     public static final String SUPERUSER_SERVICES_PROPERTY = "edc.ih.api.superuser.services";
     public static final String SUPERUSER_FORCE_RECREATE_PROPERTY = "edc.ih.api.superuser.force.recreate";
@@ -77,7 +77,7 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

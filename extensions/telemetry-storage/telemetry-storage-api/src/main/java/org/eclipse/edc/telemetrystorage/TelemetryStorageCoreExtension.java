@@ -10,10 +10,10 @@ import org.eclipse.edc.telemetrystorage.api.TelemetryStorageApiController;
 import org.eclipse.edc.web.spi.WebService;
 
 
-@Extension(value = TelemetryStorageCoreExtension.NAME)
+@Extension(value = TelemetryStorageCoreExtension.EXTENSION_NAME)
 public class TelemetryStorageCoreExtension implements ServiceExtension {
 
-    public static final String NAME = "Telemetry Storage Service Core";
+    public static final String EXTENSION_NAME = "Telemetry Storage Service Core";
 
     @Inject
     private WebService webService;
@@ -24,7 +24,7 @@ public class TelemetryStorageCoreExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

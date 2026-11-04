@@ -9,14 +9,14 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import java.net.URI;
 import java.nio.charset.Charset;
 
-@Extension(value = DidWebParserExtension.NAME)
+@Extension(value = DidWebParserExtension.EXTENSION_NAME)
 public class DidWebParserExtension implements ServiceExtension {
 
-    public static final String NAME = "Did Web Parser";
+    public static final String EXTENSION_NAME = "Did Web Parser";
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider

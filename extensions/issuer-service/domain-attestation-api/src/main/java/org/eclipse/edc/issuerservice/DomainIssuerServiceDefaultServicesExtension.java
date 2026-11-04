@@ -10,15 +10,15 @@ import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
 import org.eclipse.edc.spi.system.ServiceExtension;
 
 
-@Extension(value = DomainIssuerServiceDefaultServicesExtension.NAME)
+@Extension(value = DomainIssuerServiceDefaultServicesExtension.EXTENSION_NAME)
 public class DomainIssuerServiceDefaultServicesExtension implements ServiceExtension {
-    public static final String NAME = "Domain Issuer Service Default Services";
+    public static final String EXTENSION_NAME = "Domain Issuer Service Default Services";
     @Inject
     private CriterionOperatorRegistry criterionOperatorRegistry;
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider(isDefault = true)

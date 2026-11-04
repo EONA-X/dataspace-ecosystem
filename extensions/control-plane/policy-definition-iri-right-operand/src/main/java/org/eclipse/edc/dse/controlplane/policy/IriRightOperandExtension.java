@@ -13,17 +13,17 @@ import org.eclipse.edc.web.spi.configuration.ApiContext;
  * Lets the management API accept IRI right operands ({@code {"@id": …}}) on policy definitions, which
  * EDC 0.15 answers with HTTP 500 (eclipse-edc/Connector#6066). Remove once upstream accepts them.
  */
-@Extension(IriRightOperandExtension.NAME)
+@Extension(IriRightOperandExtension.EXTENSION_NAME)
 public class IriRightOperandExtension implements ServiceExtension {
 
-    public static final String NAME = "Policy definition IRI right operand";
+    public static final String EXTENSION_NAME = "Policy definition IRI right operand";
 
     @Inject
     private WebService webService;
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

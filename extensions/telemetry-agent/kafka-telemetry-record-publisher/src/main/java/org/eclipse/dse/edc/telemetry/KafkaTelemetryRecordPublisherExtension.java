@@ -25,10 +25,10 @@ import java.util.Properties;
  *
  * <p>The Kafka publisher is configured with SASL/PLAIN authentication.
  */
-@Extension(value = KafkaTelemetryRecordPublisherExtension.NAME)
+@Extension(value = KafkaTelemetryRecordPublisherExtension.EXTENSION_NAME)
 public class KafkaTelemetryRecordPublisherExtension implements ServiceExtension {
 
-    public static final String NAME = "Kafka Telemetry Publisher Extension";
+    public static final String EXTENSION_NAME = "Kafka Telemetry Publisher Extension";
     private static final String LOGIN_MODULE = "org.apache.kafka.common.security.plain.PlainLoginModule";
     private static final String ACKS_ALL = "all";
     private static final int MAX_RETRIES = 3;
@@ -70,7 +70,7 @@ public class KafkaTelemetryRecordPublisherExtension implements ServiceExtension 
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

@@ -9,17 +9,17 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 
-import static org.eclipse.dse.migration.issuerservice.IssuerServiceMigrationExtension.NAME;
+import static org.eclipse.dse.migration.issuerservice.IssuerServiceMigrationExtension.EXTENSION_NAME;
 
 /**
  * Contributes the migrations for the tables only the issuer-service creates. The tables its SQL BOM
  * shares with the identity-hub are migrated by the identity-hub set, which is wired into this
  * runtime as well.
  */
-@Extension(value = NAME, categories = { "sql", "persistence", "storage" })
+@Extension(value = EXTENSION_NAME, categories = { "sql", "persistence", "storage" })
 public class IssuerServiceMigrationExtension implements ServiceExtension {
 
-    public static final String NAME = "Issuer Service Database Migration";
+    public static final String EXTENSION_NAME = "Issuer Service Database Migration";
 
     private static final String LOCATION = "classpath:db/migration/issuer-service";
 
@@ -32,11 +32,11 @@ public class IssuerServiceMigrationExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        migrationRegistry.register(new MigrationSet(NAME, dataSourceName, LOCATION, false));
+        migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, LOCATION, false));
     }
 }

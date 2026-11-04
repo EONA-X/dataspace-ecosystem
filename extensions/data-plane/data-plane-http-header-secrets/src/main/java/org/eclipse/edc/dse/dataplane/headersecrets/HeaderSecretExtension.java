@@ -7,10 +7,10 @@ import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 
-@Extension(value = HeaderSecretExtension.NAME)
+@Extension(value = HeaderSecretExtension.EXTENSION_NAME)
 public class HeaderSecretExtension implements ServiceExtension {
 
-    public static final String NAME = "DSE Header Secret Decorator";
+    public static final String EXTENSION_NAME = "DSE Header Secret Decorator";
 
     @Inject
     private HttpRequestParamsProvider paramsProvider;
@@ -20,7 +20,7 @@ public class HeaderSecretExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

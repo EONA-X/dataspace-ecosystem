@@ -8,10 +8,10 @@ import org.eclipse.edc.spi.event.EventRouter;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 
-@Extension(ParticipantActivationHealerExtension.NAME)
+@Extension(ParticipantActivationHealerExtension.EXTENSION_NAME)
 public class ParticipantActivationHealerExtension implements ServiceExtension {
 
-    public static final String NAME = "Participant Activation Healer Extension";
+    public static final String EXTENSION_NAME = "Participant Activation Healer Extension";
 
     @Inject
     private EventRouter eventRouter;
@@ -23,7 +23,7 @@ public class ParticipantActivationHealerExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

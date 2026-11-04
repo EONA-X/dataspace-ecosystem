@@ -65,11 +65,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@code max.poll.interval.ms} must be configured above this value (default: 5 minutes,
  * which is sufficient for the default retry parameters).
  */
-@Extension(value = KafkaTelemetryConsumerExtension.NAME)
+@Extension(value = KafkaTelemetryConsumerExtension.EXTENSION_NAME)
 public class KafkaTelemetryConsumerExtension implements ServiceExtension {
 
     private static final String LOGIN_MODULE = "org.apache.kafka.common.security.plain.PlainLoginModule";
-    public static final String NAME = "Kafka Telemetry Consumer";
+    public static final String EXTENSION_NAME = "Kafka Telemetry Consumer";
     private static final String THREAD_NAME = "kafka-telemetry-consumer";
     private static final String ENABLE_AUTO_COMMIT_FALSE = "false";
     private static final String AUTO_OFFSET_RESET_EARLIEST = "earliest";
@@ -136,7 +136,7 @@ public class KafkaTelemetryConsumerExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

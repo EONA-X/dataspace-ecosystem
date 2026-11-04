@@ -40,13 +40,13 @@ import org.eclipse.edc.web.spi.configuration.ApiContext;
 
 import java.util.Map;
 
-import static org.eclipse.edc.dse.agreements.retirement.api.AgreementsRetirementApiExtension.NAME;
+import static org.eclipse.edc.dse.agreements.retirement.api.AgreementsRetirementApiExtension.EXTENSION_NAME;
 
 
-@Extension(value = NAME)
+@Extension(value = EXTENSION_NAME)
 public class AgreementsRetirementApiExtension implements ServiceExtension {
 
-    public static final String NAME = "Contract Agreement Retirement API ";
+    public static final String EXTENSION_NAME = "Contract Agreement Retirement API ";
 
     // Matches ManagementApi.MANAGEMENT_SCOPE (org.eclipse.edc:management-api-lib) -- inlined
     // rather than adding that dependency, same as "management-api" below for MANAGEMENT_API_CONTEXT.
@@ -54,7 +54,7 @@ public class AgreementsRetirementApiExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Inject

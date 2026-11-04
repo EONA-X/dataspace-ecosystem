@@ -34,17 +34,17 @@ import static org.eclipse.dse.core.kafkaproxy.config.KafkaProxyConfig.LARGEST_AV
 /**
  * Extension that provides Kafka Proxy Kubernetes management capabilities
  */
-@Extension(value = KafkaProxyKubernetesExtension.NAME)
+@Extension(value = KafkaProxyKubernetesExtension.EXTENSION_NAME)
 public class KafkaProxyKubernetesExtension implements ServiceExtension {
     
-    public static final String NAME = "Kafka Proxy Kubernetes Manager";
+    public static final String EXTENSION_NAME = "Kafka Proxy Kubernetes Manager";
     
     private ScheduledExecutorService scheduler;
     private KafkaProxyOrchestrator orchestrator;
     
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
     
     @Override

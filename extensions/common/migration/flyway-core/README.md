@@ -217,7 +217,7 @@ private MigrationRegistry migrationRegistry;
 
 @Override
 public void initialize(ServiceExtensionContext context) {
-    migrationRegistry.register(new MigrationSet(NAME, dataSourceName, "classpath:db/migration/telemetry-record"));
+    migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, "classpath:db/migration/telemetry-record"));
     ...
 }
 ```

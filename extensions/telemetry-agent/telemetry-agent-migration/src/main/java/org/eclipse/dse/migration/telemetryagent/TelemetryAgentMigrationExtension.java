@@ -9,7 +9,7 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 
-import static org.eclipse.dse.migration.telemetryagent.TelemetryAgentMigrationExtension.NAME;
+import static org.eclipse.dse.migration.telemetryagent.TelemetryAgentMigrationExtension.EXTENSION_NAME;
 
 /**
  * Gives the telemetry-agent a signal key on the migration barrier, even though it owns no table of
@@ -25,10 +25,10 @@ import static org.eclipse.dse.migration.telemetryagent.TelemetryAgentMigrationEx
  * dependencies) so its own phase-2 {@code Flyway.migrate()} call blocks on the same lock the reshape
  * runs under, the same way {@code control-plane}/{@code data-plane}/{@code identity-hub} already do.
  */
-@Extension(value = NAME, categories = { "sql", "persistence", "storage" })
+@Extension(value = EXTENSION_NAME, categories = { "sql", "persistence", "storage" })
 public class TelemetryAgentMigrationExtension implements ServiceExtension {
 
-    public static final String NAME = "Telemetry Agent Database Migration";
+    public static final String EXTENSION_NAME = "Telemetry Agent Database Migration";
 
     private static final String LOCATION = "classpath:db/migration/telemetry-agent";
 
@@ -41,11 +41,11 @@ public class TelemetryAgentMigrationExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        migrationRegistry.register(new MigrationSet(NAME, dataSourceName, LOCATION, false));
+        migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, LOCATION, false));
     }
 }

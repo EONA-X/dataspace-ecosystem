@@ -8,17 +8,17 @@ import org.eclipse.edc.runtime.metamodel.annotation.Provider;
 import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
 import org.eclipse.edc.spi.system.ServiceExtension;
 
-@Extension(value = IssuerServiceDefaultServicesExtension.NAME)
+@Extension(value = IssuerServiceDefaultServicesExtension.EXTENSION_NAME)
 public class IssuerServiceDefaultServicesExtension implements ServiceExtension {
 
-    public static final String NAME = "Issuer Service Default Services";
+    public static final String EXTENSION_NAME = "Issuer Service Default Services";
 
     @Inject
     private CriterionOperatorRegistry criterionOperatorRegistry;
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider(isDefault = true)

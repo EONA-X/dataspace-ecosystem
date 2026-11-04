@@ -31,10 +31,10 @@ import static org.eclipse.edc.spi.system.ServiceExtensionContext.ANONYMOUS_PARTI
  * data-plane) to ever satisfy a per-participant vault-config lookup for its own participant id. This extension
  * provides the same 3 services, with the vault-config additionally seeded into privateEntries.
  */
-@Extension(SingleParticipantContextVaultSeedExtension.NAME)
+@Extension(SingleParticipantContextVaultSeedExtension.EXTENSION_NAME)
 public class SingleParticipantContextVaultSeedExtension implements ServiceExtension {
 
-    public static final String NAME = "Single Participant Context Vault Seed Extension";
+    public static final String EXTENSION_NAME = "Single Participant Context Vault Seed Extension";
 
     private static final String VAULT_CONFIG_URL_KEY = "vaultUrl";
     private static final String VAULT_CONFIG_SECRET_PATH_KEY = "secretPath";
@@ -67,7 +67,7 @@ public class SingleParticipantContextVaultSeedExtension implements ServiceExtens
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider(isDefault = true)

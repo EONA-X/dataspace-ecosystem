@@ -41,7 +41,7 @@ class TelemetryAgentMigrationExtensionTest {
         var registered = ArgumentCaptor.forClass(MigrationSet.class);
         verify(migrationRegistry).register(registered.capture());
         MigrationSet migrationSet = registered.getValue();
-        assertThat(migrationSet.moduleName()).isEqualTo(TelemetryAgentMigrationExtension.NAME);
+        assertThat(migrationSet.moduleName()).isEqualTo(TelemetryAgentMigrationExtension.EXTENSION_NAME);
         assertThat(migrationSet.dataSourceName()).isEqualTo("default");
         assertThat(migrationSet.location()).isEqualTo("classpath:db/migration/telemetry-agent");
         assertThat(migrationSet.shared()).isFalse();

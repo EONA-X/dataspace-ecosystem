@@ -7,17 +7,17 @@ import org.eclipse.edc.runtime.metamodel.annotation.Provider;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.web.spi.WebService;
 
-@Extension(value = IdentityHubIatpExtension.NAME)
+@Extension(value = IdentityHubIatpExtension.EXTENSION_NAME)
 public class IdentityHubIatpExtension implements ServiceExtension {
 
-    public static final String NAME = "Eona-X IATP";
+    public static final String EXTENSION_NAME = "Eona-X IATP";
 
     @Inject
     private WebService webService;
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     /**

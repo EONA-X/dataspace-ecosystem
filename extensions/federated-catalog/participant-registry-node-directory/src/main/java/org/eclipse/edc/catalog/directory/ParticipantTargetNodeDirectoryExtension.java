@@ -11,10 +11,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
-@Extension(value = ParticipantTargetNodeDirectoryExtension.NAME)
+@Extension(value = ParticipantTargetNodeDirectoryExtension.EXTENSION_NAME)
 public class ParticipantTargetNodeDirectoryExtension implements ServiceExtension {
 
-    public static final String NAME = "Participant Target Node Directory";
+    public static final String EXTENSION_NAME = "Participant Target Node Directory";
 
     @Inject
     private HolderStore holderStore;
@@ -30,7 +30,7 @@ public class ParticipantTargetNodeDirectoryExtension implements ServiceExtension
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider

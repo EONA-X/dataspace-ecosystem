@@ -9,7 +9,7 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 
-import static org.eclipse.dse.migration.identityhub.IdentityHubMigrationExtension.NAME;
+import static org.eclipse.dse.migration.identityhub.IdentityHubMigrationExtension.EXTENSION_NAME;
 
 /**
  * Contributes the migrations for the identity-hub store tables.
@@ -21,10 +21,10 @@ import static org.eclipse.dse.migration.identityhub.IdentityHubMigrationExtensio
  * Objects shared with the control-plane and data-plane ({@code edc_lease}) live in the shared
  * migration module, not here.
  */
-@Extension(value = NAME, categories = { "sql", "persistence", "storage" })
+@Extension(value = EXTENSION_NAME, categories = { "sql", "persistence", "storage" })
 public class IdentityHubMigrationExtension implements ServiceExtension {
 
-    public static final String NAME = "Identity Hub Database Migration";
+    public static final String EXTENSION_NAME = "Identity Hub Database Migration";
 
     private static final String LOCATION = "classpath:db/migration/identity-hub";
 
@@ -37,11 +37,11 @@ public class IdentityHubMigrationExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        migrationRegistry.register(new MigrationSet(NAME, dataSourceName, LOCATION, false));
+        migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, LOCATION, false));
     }
 }

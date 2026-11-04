@@ -40,9 +40,9 @@ import java.util.concurrent.Executors;
  *
  * the data-plane http proxy implementation will need to be provided from adopters.
  */
-@Extension(value = DataPlanePublicApiV2Extension.NAME)
+@Extension(value = DataPlanePublicApiV2Extension.EXTENSION_NAME)
 public class DataPlanePublicApiV2Extension implements ServiceExtension {
-    public static final String NAME = "Data Plane Public API";
+    public static final String EXTENSION_NAME = "Data Plane Public API";
 
     public static final String PUBLIC = "public";
 
@@ -78,7 +78,7 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

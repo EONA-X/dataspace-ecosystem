@@ -9,10 +9,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.telemetrystorage.defaults.InMemoryTelemetryEventStore;
 
 
-@Extension(value = TelemetryServiceDefaultServicesExtension.NAME)
+@Extension(value = TelemetryServiceDefaultServicesExtension.EXTENSION_NAME)
 public class TelemetryServiceDefaultServicesExtension implements ServiceExtension {
 
-    public static final String NAME = "Telemetry Storage Default Services";
+    public static final String EXTENSION_NAME = "Telemetry Storage Default Services";
 
     @Inject
     private CriterionOperatorRegistry criterionOperatorRegistry;
@@ -20,7 +20,7 @@ public class TelemetryServiceDefaultServicesExtension implements ServiceExtensio
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider(isDefault = true)

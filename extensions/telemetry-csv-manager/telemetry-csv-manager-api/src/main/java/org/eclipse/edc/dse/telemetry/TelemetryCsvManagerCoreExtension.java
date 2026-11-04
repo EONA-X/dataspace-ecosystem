@@ -9,10 +9,10 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.web.spi.WebService;
 
 
-@Extension(value = TelemetryCsvManagerCoreExtension.NAME)
+@Extension(value = TelemetryCsvManagerCoreExtension.EXTENSION_NAME)
 public class TelemetryCsvManagerCoreExtension implements ServiceExtension {
 
-    public static final String NAME = "Telemetry CSV Manager Service Core";
+    public static final String EXTENSION_NAME = "Telemetry CSV Manager Service Core";
 
     @Inject
     private WebService webService;
@@ -22,7 +22,7 @@ public class TelemetryCsvManagerCoreExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
 import static java.util.Optional.ofNullable;
-import static org.eclipse.dse.migration.flyway.FlywayMigrationExtension.NAME;
+import static org.eclipse.dse.migration.flyway.FlywayMigrationExtension.EXTENSION_NAME;
 
 /**
  * Applies the Flyway migrations contributed by the migration modules on the runtime classpath.
@@ -52,12 +52,12 @@ import static org.eclipse.dse.migration.flyway.FlywayMigrationExtension.NAME;
  * history protocol. This is also how the Mobility Data Space reference implementation does it
  * ({@code DatabaseMigrationConfiguration.getDataSource()}), for the same reason.
  */
-@Extension(value = NAME, categories = { "sql", "persistence", "storage" })
+@Extension(value = EXTENSION_NAME, categories = { "sql", "persistence", "storage" })
 public class FlywayMigrationExtension implements ServiceExtension {
 
     private static final String EDC_DATASOURCE_PREFIX = "edc.datasource";
 
-    public static final String NAME = "Flyway Database Migration Extension";
+    public static final String EXTENSION_NAME = "Flyway Database Migration Extension";
 
     /**
      * Flyway placeholder resolved from {@code edc.participant.id}, required by the migrations that
@@ -114,7 +114,7 @@ public class FlywayMigrationExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override
@@ -161,12 +161,12 @@ public class FlywayMigrationExtension implements ServiceExtension {
 
         if (!enabled) {
             monitor.warning("%s: migrations are disabled ('edc.migration.enabled' = false), %d registered set(s) skipped"
-                    .formatted(NAME, migrationSets.size()));
+                    .formatted(EXTENSION_NAME, migrationSets.size()));
             return;
         }
 
         if (migrationSets.isEmpty()) {
-            monitor.debug("%s: no migration set registered, nothing to do".formatted(NAME));
+            monitor.debug("%s: no migration set registered, nothing to do".formatted(EXTENSION_NAME));
             return;
         }
 
@@ -262,7 +262,7 @@ public class FlywayMigrationExtension implements ServiceExtension {
 
         String jdbcUrl = getSecretOrSetting(rootPath, "url", config)
                 .orElseThrow(() -> new EdcException("%s: mandatory url for datasource '%s' not found (vault or config)"
-                        .formatted(NAME, dataSourceName)));
+                        .formatted(EXTENSION_NAME, dataSourceName)));
 
         Properties properties = new Properties();
         properties.putAll(config.getRelativeEntries());
@@ -294,7 +294,7 @@ public class FlywayMigrationExtension implements ServiceExtension {
             // Not fatal on its own: only some migrations use the placeholder. Flyway fails the boot
             // with an explicit "no value provided for placeholder" if one of them actually needs it.
             monitor.warning("%s: 'edc.participant.id' is not set, the '%s' placeholder will be unresolved"
-                    .formatted(NAME, PARTICIPANT_CONTEXT_ID_PLACEHOLDER));
+                    .formatted(EXTENSION_NAME, PARTICIPANT_CONTEXT_ID_PLACEHOLDER));
         }
         return placeholders;
     }
@@ -310,7 +310,7 @@ public class FlywayMigrationExtension implements ServiceExtension {
         Map<String, List<String>> byDataSource = new TreeMap<>();
         migrationSets.forEach(migrationSet -> {
             monitor.debug("%s: registered '%s' -> datasource '%s', location '%s'"
-                    .formatted(NAME, migrationSet.moduleName(), migrationSet.dataSourceName(), migrationSet.location()));
+                    .formatted(EXTENSION_NAME, migrationSet.moduleName(), migrationSet.dataSourceName(), migrationSet.location()));
             List<String> locations = byDataSource.computeIfAbsent(migrationSet.dataSourceName(), key -> new ArrayList<>());
             // Two modules may declare the same location while differing by name, so the registry
             // cannot collapse them. Flyway must still see it once: repeated locations make it find

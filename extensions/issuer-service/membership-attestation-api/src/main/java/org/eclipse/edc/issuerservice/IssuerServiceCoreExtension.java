@@ -10,10 +10,10 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.ISSUERADMIN;
 
-@Extension(value = IssuerServiceCoreExtension.NAME)
+@Extension(value = IssuerServiceCoreExtension.EXTENSION_NAME)
 public class IssuerServiceCoreExtension implements ServiceExtension {
 
-    public static final String NAME = "Issuer Service Core";
+    public static final String EXTENSION_NAME = "Issuer Service Core";
 
     @Inject
     private WebService webService;
@@ -22,7 +22,7 @@ public class IssuerServiceCoreExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

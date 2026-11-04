@@ -17,10 +17,10 @@ import org.eclipse.edc.web.spi.configuration.PortMappingRegistry;
 
 import static java.time.Clock.systemUTC;
 
-@Extension(value = TelemetryServiceCredentialApiExtension.NAME)
+@Extension(value = TelemetryServiceCredentialApiExtension.EXTENSION_NAME)
 public class TelemetryServiceCredentialApiExtension implements ServiceExtension {
 
-    public static final String NAME = "Credential API";
+    public static final String EXTENSION_NAME = "Credential API";
     static final int DEFAULT_CREDENTIAL_PORT = 8181;
     static final String DEFAULT_CREDENTIAL_PATH = "/api/credential";
     private static final String API_CONTEXT = "credential";
@@ -48,7 +48,7 @@ public class TelemetryServiceCredentialApiExtension implements ServiceExtension 
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

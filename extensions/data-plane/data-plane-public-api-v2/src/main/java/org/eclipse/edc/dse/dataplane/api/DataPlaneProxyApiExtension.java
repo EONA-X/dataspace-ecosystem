@@ -20,7 +20,7 @@ import static java.util.concurrent.Executors.newFixedThreadPool;
 
 public class DataPlaneProxyApiExtension implements ServiceExtension {
 
-    public static final String NAME = "Data API";
+    public static final String EXTENSION_NAME = "Data API";
     public static final int DEFAULT_THREAD_POOL = 5;
     static final int DEFAULT_ADMIN_PORT = 8282;
     static final String DEFAULT_ADMIN_PATH = "/api/data";
@@ -43,7 +43,7 @@ public class DataPlaneProxyApiExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

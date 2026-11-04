@@ -10,10 +10,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 
 import java.time.Clock;
 
-@Extension(value = TelemetryRecordStoreDefaultServicesExtension.NAME)
+@Extension(value = TelemetryRecordStoreDefaultServicesExtension.EXTENSION_NAME)
 public class TelemetryRecordStoreDefaultServicesExtension implements ServiceExtension {
 
-    public static final String NAME = "Telemetry Record Store Default Services";
+    public static final String EXTENSION_NAME = "Telemetry Record Store Default Services";
 
     @Inject
     private Clock clock;
@@ -26,7 +26,7 @@ public class TelemetryRecordStoreDefaultServicesExtension implements ServiceExte
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider(isDefault = true)

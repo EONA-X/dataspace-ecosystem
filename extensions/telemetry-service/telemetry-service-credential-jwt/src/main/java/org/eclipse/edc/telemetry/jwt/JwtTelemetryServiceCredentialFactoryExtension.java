@@ -10,10 +10,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 
 import java.time.Clock;
 
-@Extension(value = JwtTelemetryServiceCredentialFactoryExtension.NAME)
+@Extension(value = JwtTelemetryServiceCredentialFactoryExtension.EXTENSION_NAME)
 public class JwtTelemetryServiceCredentialFactoryExtension implements ServiceExtension {
 
-    public static final String NAME = "JWT Telemetry Credential Factory";
+    public static final String EXTENSION_NAME = "JWT Telemetry Credential Factory";
 
     @Setting(description = "Token validity in seconds", defaultValue = "3600",
             key = "dse.credential-factory.jwt.validity", required = false)
@@ -44,7 +44,7 @@ public class JwtTelemetryServiceCredentialFactoryExtension implements ServiceExt
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider

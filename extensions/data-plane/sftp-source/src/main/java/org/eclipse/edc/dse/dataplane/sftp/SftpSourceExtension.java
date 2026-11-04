@@ -15,10 +15,10 @@ import java.time.Clock;
 
 import static org.eclipse.edc.spi.system.ServiceExtensionContext.ANONYMOUS_PARTICIPANT;
 
-@Extension(value = SftpSourceExtension.NAME)
+@Extension(value = SftpSourceExtension.EXTENSION_NAME)
 public class SftpSourceExtension implements ServiceExtension {
 
-    public static final String NAME = "DSE SFTP Source";
+    public static final String EXTENSION_NAME = "DSE SFTP Source";
 
     @Setting(description = "Configures the participant id this runtime is operating on behalf of", key = "edc.participant.id", defaultValue = ANONYMOUS_PARTICIPANT)
     private String participantId;
@@ -43,7 +43,7 @@ public class SftpSourceExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override

@@ -9,16 +9,16 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 
-import static org.eclipse.dse.migration.dataplane.DataPlaneMigrationExtension.NAME;
+import static org.eclipse.dse.migration.dataplane.DataPlaneMigrationExtension.EXTENSION_NAME;
 
 /**
  * Contributes the migrations for the data-plane store tables. Objects shared with other modules
  * ({@code edc_lease}) live in the shared migration module, not here.
  */
-@Extension(value = NAME, categories = { "sql", "persistence", "storage" })
+@Extension(value = EXTENSION_NAME, categories = { "sql", "persistence", "storage" })
 public class DataPlaneMigrationExtension implements ServiceExtension {
 
-    public static final String NAME = "Data Plane Database Migration";
+    public static final String EXTENSION_NAME = "Data Plane Database Migration";
 
     private static final String LOCATION = "classpath:db/migration/data-plane";
 
@@ -31,11 +31,11 @@ public class DataPlaneMigrationExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        migrationRegistry.register(new MigrationSet(NAME, dataSourceName, LOCATION, false));
+        migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, LOCATION, false));
     }
 }

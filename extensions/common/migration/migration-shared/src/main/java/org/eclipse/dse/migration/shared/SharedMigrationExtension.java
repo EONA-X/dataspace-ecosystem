@@ -9,7 +9,7 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 
-import static org.eclipse.dse.migration.shared.SharedMigrationExtension.NAME;
+import static org.eclipse.dse.migration.shared.SharedMigrationExtension.EXTENSION_NAME;
 
 /**
  * Contributes the migrations for database objects that no single store module owns, because several
@@ -21,10 +21,10 @@ import static org.eclipse.dse.migration.shared.SharedMigrationExtension.NAME;
  * never be copy-pasted per launcher: divergent copies produce different Flyway checksums against the
  * shared history table, and the second runtime to start fails its boot.
  */
-@Extension(value = NAME, categories = { "sql", "persistence", "storage" })
+@Extension(value = EXTENSION_NAME, categories = { "sql", "persistence", "storage" })
 public class SharedMigrationExtension implements ServiceExtension {
 
-    public static final String NAME = "Shared Database Migration";
+    public static final String EXTENSION_NAME = "Shared Database Migration";
 
     private static final String LOCATION = "classpath:db/migration/shared";
 
@@ -37,11 +37,11 @@ public class SharedMigrationExtension implements ServiceExtension {
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        migrationRegistry.register(new MigrationSet(NAME, dataSourceName, LOCATION, true));
+        migrationRegistry.register(new MigrationSet(EXTENSION_NAME, dataSourceName, LOCATION, true));
     }
 }
