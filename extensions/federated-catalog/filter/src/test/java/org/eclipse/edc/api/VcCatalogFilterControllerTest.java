@@ -2,6 +2,7 @@ package org.eclipse.edc.api;
 
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.FilterRequest;
+import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.iam.IdentityService;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.monitor.Monitor;
@@ -37,7 +38,7 @@ class VcCatalogFilterControllerTest {
     @BeforeEach
     void setUp() {
         when(context.getSetting("edc.participant.id", ServiceExtensionContext.ANONYMOUS_PARTICIPANT)).thenReturn(OWN_DID);
-        controller = new VcCatalogFilterController(context, monitor, federatedCatalogService, identityService, transformerRegistry);
+        controller = new VcCatalogFilterController(context, monitor, federatedCatalogService, identityService, transformerRegistry, VcTypeScopeAlias.DSE);
     }
 
     @Test

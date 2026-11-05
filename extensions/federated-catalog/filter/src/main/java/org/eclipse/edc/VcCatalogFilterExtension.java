@@ -9,6 +9,7 @@ import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Setting;
 import org.eclipse.edc.runtime.metamodel.annotation.Settings;
+import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.iam.IdentityService;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ServiceExtension;
@@ -27,6 +28,7 @@ import org.eclipse.edc.web.spi.configuration.PortMappingRegistry;
 import java.net.http.HttpClient;
 
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
+import static org.eclipse.edc.spi.core.CoreConstants.DSE_VC_TYPE_SCOPE_ALIAS_SETTING;
 
 
 @Extension("VC-based Catalogue Filter Extension")
@@ -67,12 +69,18 @@ public class VcCatalogFilterExtension implements ServiceExtension {
     @Setting(description = "Authority did", key = "dse.authority.did", required = true)
     public String authorityDid;
 
+    @Setting(description = "VC-type scope alias requested from the participant's identity hub when validating a catalog filter request. " +
+            "Legacy EONA-X alias (org.eclipse.dse.vc.type) when not set; set to 'org.eclipse.dspace.dcp.vc.type' (DCP 1.0) only once every EONA-X identity hub accepts it.",
+            key = DSE_VC_TYPE_SCOPE_ALIAS_SETTING, required = false)
+    private String scopeAlias;
+
     static final String CATALOG_FILTER_SCOPE = "CATALOG_FILTER_API";
 
     static final String CATALOG_QUERY = "catalog";
 
     @Override
     public void initialize(ServiceExtensionContext context) {
+        var vcTypeScopeAlias = VcTypeScopeAlias.fromSetting(scopeAlias);
         monitor.info("Initializing VC Catalogue Filter Extension");
         HttpClient httpClient = HttpClient.newHttpClient();
         VcCatalogInitializer.registerNamespaces(jsonLd, CATALOG_FILTER_SCOPE);
@@ -80,7 +88,7 @@ public class VcCatalogFilterExtension implements ServiceExtension {
         portMappingRegistry.register(new PortMapping(CATALOG_QUERY, apiConfiguration.port(), apiConfiguration.path()));
         AuthorityCatalogFilterDidResolver didresolver = new AuthorityCatalogFilterDidResolver(didResolverRegistry, authorityDid);
         FederatedCatalogService catalogService = new FederatedCatalogService(policyEngine, monitor, didresolver, transformerRegistry, jsonLd, httpClient);
-        var controller = new VcCatalogFilterController(context, monitor, catalogService, identityService, transformerRegistry);
+        var controller = new VcCatalogFilterController(context, monitor, catalogService, identityService, transformerRegistry, vcTypeScopeAlias);
         webService.registerResource(CATALOG_QUERY, controller);
         webService.registerResource(
                 CATALOG_QUERY,

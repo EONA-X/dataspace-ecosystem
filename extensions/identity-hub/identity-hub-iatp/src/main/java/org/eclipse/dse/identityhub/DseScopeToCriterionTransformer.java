@@ -1,12 +1,12 @@
 package org.eclipse.dse.identityhub;
 
 import org.eclipse.edc.identityhub.spi.transformation.ScopeToCriterionTransformer;
+import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.result.Result;
 
 import java.util.List;
 
-import static org.eclipse.edc.spi.core.CoreConstants.DSE_VC_TYPE_SCOPE_ALIAS;
 import static org.eclipse.edc.spi.result.Result.failure;
 import static org.eclipse.edc.spi.result.Result.success;
 
@@ -34,8 +34,8 @@ public class DseScopeToCriterionTransformer implements ScopeToCriterionTransform
         if (tokens.length != 3) {
             return failure("Scope string has invalid format.");
         }
-        if (!DSE_VC_TYPE_SCOPE_ALIAS.equalsIgnoreCase(tokens[0])) {
-            return failure("Scope alias MUST be %s but was %s".formatted(DSE_VC_TYPE_SCOPE_ALIAS, tokens[0]));
+        if (VcTypeScopeAlias.find(tokens[0]).isEmpty()) {
+            return failure("Scope alias MUST be one of [%s] but was %s".formatted(VcTypeScopeAlias.allValues(), tokens[0]));
         }
         if (!allowedOperations.contains(tokens[2])) {
             return failure("Invalid scope operation: " + tokens[2]);

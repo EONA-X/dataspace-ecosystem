@@ -3,6 +3,7 @@ package org.eclipse.edc.dse.controlplane.catalog.filter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.eclipse.edc.FilterRequest;
 import org.eclipse.edc.iam.did.spi.resolution.DidResolverRegistry;
+import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.iam.IdentityService;
 import org.eclipse.edc.spi.iam.TokenParameters;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
@@ -11,6 +12,8 @@ import org.eclipse.edc.spi.result.Result;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockserver.integration.ClientAndServer;
 import org.mockserver.model.HttpRequest;
 import org.mockserver.model.HttpResponse;
@@ -50,7 +53,7 @@ class CatalogFilteringControllerTest {
         port = getFreePort();
         server = ClientAndServer.startClientAndServer(port);
         controller = new CatalogFilteringController(authorityCatalogDidResolver, monitor, identityService,
-                OWN_DID, clock, AUTHORITY_DID, didResolverRegistry, mapper);
+                OWN_DID, clock, AUTHORITY_DID, didResolverRegistry, mapper, VcTypeScopeAlias.DSE);
     }
 
     @AfterEach
@@ -98,8 +101,11 @@ class CatalogFilteringControllerTest {
         assertThat(response.getEntity()).isEqualTo("[{\"filtered\":true}]");
     }
 
-    @Test
-    void getCatalog_success_shouldBuildTokenParametersWithExpectedClaims() {
+    @ParameterizedTest
+    @EnumSource(VcTypeScopeAlias.class)
+    void getCatalog_success_shouldBuildTokenParametersWithExpectedClaims(VcTypeScopeAlias scopeAlias) {
+        var aliasController = new CatalogFilteringController(authorityCatalogDidResolver, monitor, identityService,
+                OWN_DID, clock, AUTHORITY_DID, didResolverRegistry, mapper, scopeAlias);
         when(authorityCatalogDidResolver.fetchCatalogFilterUrl())
                 .thenReturn(Result.success("http://localhost:" + port + "/filter"));
 
@@ -110,13 +116,13 @@ class CatalogFilteringControllerTest {
         server.when(HttpRequest.request().withPath("/filter"))
                 .respond(HttpResponse.response().withStatusCode(200).withBody("[]", MediaType.APPLICATION_JSON));
 
-        controller.getCatalog();
+        aliasController.getCatalog();
 
         var params = captor.getValue();
         assertThat(params.getStringClaim("iss")).isEqualTo(OWN_DID);
         assertThat(params.getStringClaim("sub")).isEqualTo(OWN_DID);
         assertThat(params.getStringClaim("aud")).isEqualTo(AUTHORITY_DID);
-        assertThat((String) params.getClaims().get("scope")).contains("VerifiableCredential:read");
+        assertThat((String) params.getClaims().get("scope")).isEqualTo(scopeAlias.value() + ":VerifiableCredential:read");
     }
 
     @Test

@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.edc.protocol.dsp.catalog)
     implementation(libs.edc.lib.jerseyproviders)
     implementation(libs.edc.spi.control.plane.transform)
+    testImplementation(libs.edc.core.junit)
     testImplementation(libs.edc.lib.jsonld)
     testImplementation(libs.edc.federated.catalog.core)
 }

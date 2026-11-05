@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.FilterRequest;
 import org.eclipse.edc.connector.controlplane.catalog.spi.Catalog;
+import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.IdentityService;
 import org.eclipse.edc.spi.monitor.Monitor;
@@ -34,13 +35,15 @@ public class VcCatalogFilterController implements FederatedCatalogFilterApiV2 {
     private final TypeTransformerRegistry transformerRegistry;
     private final Monitor monitor;
     private final String participantId;
+    private final VcTypeScopeAlias scopeAlias;
 
-    public VcCatalogFilterController(ServiceExtensionContext context, Monitor monitor, FederatedCatalogService catalogService, IdentityService identityService, TypeTransformerRegistry transformerRegistry) {
+    public VcCatalogFilterController(ServiceExtensionContext context, Monitor monitor, FederatedCatalogService catalogService, IdentityService identityService, TypeTransformerRegistry transformerRegistry, VcTypeScopeAlias scopeAlias) {
         this.monitor = monitor;
         this.federatedCatalogService = catalogService;
         this.identityService = identityService;
         this.transformerRegistry = transformerRegistry;
         this.participantId = context.getSetting("edc.participant.id", ServiceExtensionContext.ANONYMOUS_PARTICIPANT);
+        this.scopeAlias = scopeAlias;
     }
 
     @Override
@@ -51,7 +54,7 @@ public class VcCatalogFilterController implements FederatedCatalogFilterApiV2 {
         }
         try {
             Collection<Catalog> filtered = null;
-            IdentityServiceValidator validator =  new IdentityServiceValidator(identityService, monitor, participantId);
+            IdentityServiceValidator validator =  new IdentityServiceValidator(identityService, monitor, participantId, scopeAlias);
             ClaimToken credentials = validator.validate(req.tokenRepresentation());
             if (credentials != null) {
                 filtered = federatedCatalogService.fetchAndFilterCatalog(credentials);

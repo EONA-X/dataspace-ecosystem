@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.FilterRequest;
 import org.eclipse.edc.iam.did.spi.resolution.DidResolverRegistry;
+import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.iam.IdentityService;
 import org.eclipse.edc.spi.iam.TokenParameters;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
@@ -21,7 +22,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Clock;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.AUDIENCE;
@@ -31,7 +32,7 @@ import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.ISSUER;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.JWT_ID;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SCOPE;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SUBJECT;
-import static org.eclipse.edc.spi.core.CoreConstants.DSE_VC_TYPE_SCOPE_ALIAS;
+import static org.eclipse.edc.spi.core.CoreConstants.readAllCredentialsScopes;
 
 @Path("/catalog")
 @Produces(MediaType.APPLICATION_JSON)
@@ -54,11 +55,11 @@ public class CatalogFilteringController implements FederatedCatalogFilteringApiV
 
     private final AuthorityCatalogDidResolver authorityCatalogDidResolver;
 
-    private static final String READ_ALL_CREDENTIAL_SCOPE = "%s:VerifiableCredential:read".formatted(DSE_VC_TYPE_SCOPE_ALIAS);
+    private final Set<String> readAllCredentialScopes;
 
     public CatalogFilteringController(AuthorityCatalogDidResolver authorityCatalogDidResolver, Monitor monitor,
                                       IdentityService identityService, String ownDid, Clock clock, String authorityDid,
-                                      DidResolverRegistry didResolverRegistry, ObjectMapper mapper) {
+                                      DidResolverRegistry didResolverRegistry, ObjectMapper mapper, VcTypeScopeAlias scopeAlias) {
         this.monitor = monitor;
         this.identityService = identityService;
         this.ownDid = ownDid;
@@ -67,6 +68,7 @@ public class CatalogFilteringController implements FederatedCatalogFilteringApiV
         this.httpClient = HttpClient.newHttpClient();
         this.mapper = mapper;
         this.authorityCatalogDidResolver = authorityCatalogDidResolver;
+        this.readAllCredentialScopes = readAllCredentialsScopes(scopeAlias);
     }
 
     @GET
@@ -80,7 +82,6 @@ public class CatalogFilteringController implements FederatedCatalogFilteringApiV
         }
         String catalogFilterUrl = catalogFilterUrlResult.getContent();
         String filteredCatalog = null;
-        List<String> scopes = List.of(READ_ALL_CREDENTIAL_SCOPE);
         var tokenParametersBuilder = TokenParameters.Builder.newInstance();
         tokenParametersBuilder
                 .claims(ISSUER, ownDid)
@@ -88,7 +89,7 @@ public class CatalogFilteringController implements FederatedCatalogFilteringApiV
                 .claims(JWT_ID, UUID.randomUUID().toString())
                 .claims(ISSUED_AT, clock.instant().getEpochSecond())
                 .claims(EXPIRATION_TIME, clock.instant().plusSeconds(3600).getEpochSecond())
-                .claims(SCOPE, String.join(" ", scopes))
+                .claims(SCOPE, String.join(" ", readAllCredentialScopes))
                 .claims(AUDIENCE, authorityDid);
 
         var tokenParameters = tokenParametersBuilder.build();
