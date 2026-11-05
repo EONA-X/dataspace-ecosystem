@@ -70,6 +70,7 @@ import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_FAILURE_REST_AP
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_KAFKA_STREAM;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_20_SEC_API;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API;
+import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_DELETE_WITHIN_24H;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_DOMAIN;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_EMBEDDED_QUERY_PARAMS;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_EXPIRED;
@@ -123,6 +124,11 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
     private static final String TDAC_TERMS_POLICY_RESOURCE = "/policies/tdac-api-terms-1.1.json";
     private static final String TDAC_TERMS_POLICY_ID = "tdac-api-terms-1.1";
     private static final String TDAC_TERMS_IRI = "https://datappeal.io/terms:tdac-api-1.1";
+
+    // #1087: a delete duty bounded by odrl:elapsedTime (plain-string xsd:duration), declared, not evaluated
+    private static final String DELETE_WITHIN_24H_POLICY_RESOURCE = "/policies/delete-within-24h.json";
+    private static final String DELETE_WITHIN_24H_POLICY_ID = "delete-within-24h";
+    private static final String ELAPSED_TIME_PT24H = "PT24H";
 
     @BeforeAll
     static void beforeAll() {
@@ -381,7 +387,14 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 "type", "HttpData",
                 "baseUrl", "http://provider-backend:8080/api/provider/data",
                 "proxyQueryParams", Boolean.TRUE.toString()
-        ), tdacTermsPolicyDefinition());
+        ), policyDefinitionFromResource(TDAC_TERMS_POLICY_RESOURCE));
+
+        // #1087: asset published under a delete-within-24h duty (odrl:elapsedTime), declared only
+        PROVIDER.createEntryWithPolicyDefinition(ASSET_ID_REST_API_DELETE_WITHIN_24H, "Test Asset REST - delete within 24h", "a basic REST API published under a delete-within-24h duty", Map.of(
+                "type", "HttpData",
+                "baseUrl", "http://provider-backend:8080/api/provider/data",
+                "proxyQueryParams", Boolean.TRUE.toString()
+        ), policyDefinitionFromResource(DELETE_WITHIN_24H_POLICY_RESOURCE));
 
         // asset published by the consumer itself, so its own catalog is no longer empty
         CONSUMER.createEntry(ASSET_ID_CONSUMER_REST_API, "Consumer REST API", "a basic REST API published by the consumer", Map.of(
@@ -395,8 +408,8 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
      * The policy file's "policy" object, sent with the file's own @context. Only @vocab (the management API's EDC
      * namespace, needed for the "policy" key) and the PolicyDefinition type are added around it.
      */
-    private static JsonObject tdacTermsPolicyDefinition() {
-        try (var in = LocalEndToEndTests.class.getResourceAsStream(TDAC_TERMS_POLICY_RESOURCE);
+    private static JsonObject policyDefinitionFromResource(String resource) {
+        try (var in = LocalEndToEndTests.class.getResourceAsStream(resource);
                 var reader = Json.createReader(in)) {
             var file = reader.readObject();
             return Json.createObjectBuilder()
@@ -965,6 +978,242 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
             var policy = firstOf(parseJson(agreement), "policy");
             assertThat(policy).as("policy of the agreement").isNotNull();
             assertDeclaredTermsDuty(policy);
+        }
+
+        @Test
+        void policy_definition_delete_within_24h_is_stored_with_declared_duty() {
+            var response = PROVIDER.participantClient().baseManagementRequest()
+                    .get("/v3/policydefinitions/" + DELETE_WITHIN_24H_POLICY_ID)
+                    .then()
+                    .log().ifError()
+                    .statusCode(200)
+                    .extract().body().asString();
+
+            var policy = firstOf(parseJson(response), "policy");
+            assertThat(policy).as("policy of the definition").isNotNull();
+            assertDeleteWithinDuty(policy);
+        }
+
+        @Test
+        void catalog_delete_within_24h_offer_carries_delete_duty() {
+            var dataset = CONSUMER.participantClient().getDatasetForAsset(PROVIDER.participantClient(), ASSET_ID_REST_API_DELETE_WITHIN_24H);
+
+            var offer = firstOf(parseJson(dataset.toString()), "hasPolicy");
+            assertThat(offer).as("offer policy of the dataset").isNotNull();
+            assertDeleteWithinDuty(offer);
+        }
+
+        @Test
+        void contract_negotiation_delete_within_24h_success_and_agreement_records_duty() {
+            var negoId = CONSUMER.participantClient().initContractNegotiation(PROVIDER.participantClient(), ASSET_ID_REST_API_DELETE_WITHIN_24H);
+            await().atMost(TEST_TIMEOUT).untilAsserted(() -> {
+                var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
+                assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
+            });
+
+            var agreementId = CONSUMER.participantClient().baseManagementRequest()
+                    .get("/v3/contractnegotiations/" + negoId)
+                    .then().statusCode(200)
+                    .extract().body().jsonPath().getString("contractAgreementId");
+            var agreement = CONSUMER.participantClient().baseManagementRequest()
+                    .get("/v3/contractagreements/" + agreementId)
+                    .then().log().ifError().statusCode(200)
+                    .extract().body().asString();
+
+            var policy = firstOf(parseJson(agreement), "policy");
+            assertThat(policy).as("policy of the agreement").isNotNull();
+            assertDeleteWithinDuty(policy);
+        }
+
+        @Test
+        void policy_definition_elapsed_time_on_permission_is_rejected() {
+            // elapsedTime is declared on duties only: on a permission it stays unbound for that rule kind, a 400 (not a 500)
+            var elapsedTime = Map.of(
+                    "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
+                    "odrl:operator", Map.of("@id", "odrl:lteq"),
+                    "odrl:rightOperand", ELAPSED_TIME_PT24H);
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:permission", List.of(Map.of("odrl:action", Map.of("@id", "odrl:use"), "odrl:constraint", elapsedTime))));
+            assertThat(body).contains("elapsedTime").contains("direct constraint");
+        }
+
+        @Test
+        void policy_definition_elapsed_time_24h_is_rejected() {
+            // "24h" is not an xsd:duration
+            var elapsedTime = Map.of(
+                    "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
+                    "odrl:operator", Map.of("@id", "odrl:lteq"),
+                    "odrl:rightOperand", "24h");
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:permission", List.of(Map.of(
+                            "odrl:action", Map.of("@id", "odrl:use"),
+                            "odrl:duty", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete"), "odrl:constraint", elapsedTime))))));
+            assertThat(body).contains("duration").doesNotContain("not bound");
+        }
+
+        @Test
+        void policy_definition_delete_as_permission_action_is_rejected() {
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:permission", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete")))));
+            assertThat(body).contains("odrl:delete").contains("only allowed on a Duty").contains("Permission");
+        }
+
+        @Test
+        void policy_definition_update_with_delete_as_permission_action_is_rejected() {
+            var id = "update-rejected-" + UUID.randomUUID();
+            var context = Map.of("@vocab", EDC_NAMESPACE, "odrl", "http://www.w3.org/ns/odrl/2/");
+            var valid = Map.of(
+                    "@context", context,
+                    "@type", "PolicyDefinition",
+                    "@id", id,
+                    "policy", Map.of(
+                            "@type", "odrl:Set",
+                            "odrl:permission", List.of(Map.of(
+                                    "odrl:action", Map.of("@id", "odrl:use"),
+                                    "odrl:duty", List.of(Map.of(
+                                            "odrl:action", Map.of("@id", "odrl:delete"),
+                                            "odrl:constraint", Map.of(
+                                                    "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
+                                                    "odrl:operator", Map.of("@id", "odrl:lteq"),
+                                                    "odrl:rightOperand", ELAPSED_TIME_PT24H)))))));
+            PROVIDER.participantClient().baseManagementRequest()
+                    .contentType(JSON)
+                    .body(valid)
+                    .post("/v3/policydefinitions")
+                    .then()
+                    .log().ifError()
+                    .statusCode(200);
+
+            var invalid = Map.of(
+                    "@context", context,
+                    "@type", "PolicyDefinition",
+                    "@id", id,
+                    "policy", Map.of(
+                            "@type", "odrl:Set",
+                            "odrl:permission", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete")))));
+            var body = PROVIDER.participantClient().baseManagementRequest()
+                    .contentType(JSON)
+                    .body(invalid)
+                    .put("/v3/policydefinitions/" + id)
+                    .then()
+                    .log().ifError()
+                    .statusCode(400)
+                    .extract().body().asString();
+            assertThat(body).contains("odrl:delete").contains("only allowed on a Duty").contains("Permission");
+
+            // the stored definition is unchanged: its permission still carries the delete duty
+            var stored = PROVIDER.participantClient().baseManagementRequest()
+                    .get("/v3/policydefinitions/" + id)
+                    .then()
+                    .statusCode(200)
+                    .extract().body().asString();
+            assertDeleteWithinDuty(firstOf(parseJson(stored), "policy"));
+        }
+
+        @Test
+        void policy_definition_delete_as_prohibition_action_is_rejected() {
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:prohibition", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete")))));
+            assertThat(body).contains("odrl:delete").contains("only allowed on a Duty").contains("Prohibition");
+        }
+
+        @Test
+        void policy_definition_delete_in_consequence_is_rejected() {
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:obligation", List.of(Map.of(
+                            "odrl:action", Map.of("@id", "odrl:use"),
+                            "odrl:consequence", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete")))))));
+            assertThat(body).contains("odrl:delete").contains("only allowed on a Duty").contains("consequence");
+        }
+
+        @Test
+        void policy_definition_elapsed_time_in_consequence_is_rejected() {
+            var elapsedTime = Map.of(
+                    "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
+                    "odrl:operator", Map.of("@id", "odrl:lteq"),
+                    "odrl:rightOperand", ELAPSED_TIME_PT24H);
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:obligation", List.of(Map.of(
+                            "odrl:action", Map.of("@id", "odrl:delete"),
+                            "odrl:consequence", List.of(Map.of("odrl:action", Map.of("@id", "odrl:use"), "odrl:constraint", elapsedTime))))));
+            assertThat(body).contains("elapsedTime").contains("direct constraint");
+        }
+
+        @Test
+        void policy_definition_elapsed_time_on_use_duty_is_rejected() {
+            var elapsedTime = Map.of(
+                    "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
+                    "odrl:operator", Map.of("@id", "odrl:lteq"),
+                    "odrl:rightOperand", ELAPSED_TIME_PT24H);
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:permission", List.of(Map.of(
+                            "odrl:action", Map.of("@id", "odrl:use"),
+                            "odrl:duty", List.of(Map.of("odrl:action", Map.of("@id", "odrl:use"), "odrl:constraint", elapsedTime))))));
+            assertThat(body).contains("elapsedTime").contains("odrl:delete").contains("direct constraint").doesNotContain("not bound");
+        }
+
+        @Test
+        void policy_definition_elapsed_time_eq_operator_is_rejected() {
+            var elapsedTime = Map.of(
+                    "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
+                    "odrl:operator", Map.of("@id", "odrl:eq"),
+                    "odrl:rightOperand", ELAPSED_TIME_PT24H);
+            var body = postPolicyDefinitionExpecting400(Map.of(
+                    "@type", "odrl:Set",
+                    "odrl:permission", List.of(Map.of(
+                            "odrl:action", Map.of("@id", "odrl:use"),
+                            "odrl:duty", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete"), "odrl:constraint", elapsedTime))))));
+            assertThat(body).contains("operator").contains("odrl:lt").doesNotContain("not bound");
+        }
+
+        private String postPolicyDefinitionExpecting400(Map<String, Object> policy) {
+            var definition = Map.of(
+                    "@context", Map.of("@vocab", EDC_NAMESPACE, "odrl", "http://www.w3.org/ns/odrl/2/"),
+                    "@type", "PolicyDefinition",
+                    "@id", "rejected-" + UUID.randomUUID(),
+                    "policy", policy);
+            return PROVIDER.participantClient().baseManagementRequest()
+                    .contentType(JSON)
+                    .body(definition)
+                    .post("/v3/policydefinitions")
+                    .then()
+                    .log().ifError()
+                    .statusCode(400)
+                    .extract().body().asString();
+        }
+
+        // the delete duty of a permission must be bounded by elapsedTime lteq "PT24H", the right operand a plain string
+        private void assertDeleteWithinDuty(JsonNode policy) {
+            var duties = children(policy, "permission").stream()
+                    .flatMap(permission -> children(permission, "duty").stream())
+                    .collect(Collectors.toList());
+            assertThat(duties).as("duties of the permissions").anyMatch(this::isDeleteWithin24h);
+        }
+
+        private boolean isDeleteWithin24h(JsonNode duty) {
+            if (!idOrValue(firstOf(duty, "action")).endsWith("delete")) {
+                return false;
+            }
+            return children(duty, "constraint").stream().anyMatch(constraint ->
+                    idOrValue(firstOf(constraint, "leftOperand")).endsWith("elapsedTime") &&
+                            idOrValue(firstOf(constraint, "operator")).endsWith("lteq") &&
+                            isPlainPt24h(firstOf(constraint, "rightOperand")));
+        }
+
+        // a plain string (or a value object without @id): {"@id": "PT24H"} is not an accepted right operand
+        private boolean isPlainPt24h(JsonNode rightOperand) {
+            if (rightOperand == null) {
+                return false;
+            }
+            return (rightOperand.isTextual() || (rightOperand.isObject() && !rightOperand.has("@id"))) &&
+                    ELAPSED_TIME_PT24H.equals(idOrValue(rightOperand));
         }
 
         // the keys may be compacted (odrl:duty) or expanded (http://www.w3.org/ns/odrl/2/duty): match on the local name

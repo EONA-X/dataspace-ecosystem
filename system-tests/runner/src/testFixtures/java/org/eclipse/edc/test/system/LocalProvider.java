@@ -25,6 +25,7 @@ public class LocalProvider extends AbstractParticipant {
     public static final String ASSET_ID_REST_API_PROFILE_NS_NONE_OF = "rest-api-profile-ns-none-of";
     public static final String ASSET_ID_REST_API_PROFILE_NS_NONE_OF_EXCLUDED = "rest-api-profile-ns-none-of-excluded";
     public static final String ASSET_ID_REST_API_TDAC_TERMS = "rest-api-tdac-terms";
+    public static final String ASSET_ID_REST_API_DELETE_WITHIN_24H = "rest-api-delete-within-24h";
 
     @Override
     protected String name() {

@@ -29,6 +29,7 @@ import org.eclipse.edc.policy.model.Prohibition;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -105,6 +106,7 @@ class DeclaredTermsTest {
         setField(extension, "ruleBindingRegistry", ruleBindingRegistry);
         setField(extension, "jsonLdService", mock(JsonLd.class));
         setField(extension, "monitor", mock(Monitor.class));
+        setField(extension, "validatorRegistry", mock(JsonObjectValidatorRegistry.class));
         extension.initialize(mock(ServiceExtensionContext.class, Mockito.RETURNS_DEEP_STUBS));
     }
 
@@ -215,8 +217,10 @@ class DeclaredTermsTest {
     }
 
     @Test
-    void declaredTerms_onlyTheTwoTermsAreBound() {
+    void declaredTerms_onlyDeclaredTermsAreBound() {
         assertThat(ruleBindingRegistry.isInScope(REVIEW_POLICY, DECLARED_SCOPE)).as("reviewPolicy is declared").isTrue();
+        assertThat(ruleBindingRegistry.isInScope("http://www.w3.org/ns/odrl/2/delete", DECLARED_SCOPE)).as("delete is declared (#1087)").isTrue();
+        assertThat(ruleBindingRegistry.isInScope("http://www.w3.org/ns/odrl/2/elapsedTime", DECLARED_SCOPE)).as("elapsedTime is declared (#1087)").isTrue();
         assertThat(ruleBindingRegistry.isInScope("https://example.org/acceptedTerms", DECLARED_SCOPE)).isFalse();
         assertThat(ruleBindingRegistry.isInScope("http://www.w3.org/ns/odrl/2/annotate", DECLARED_SCOPE)).isFalse();
     }

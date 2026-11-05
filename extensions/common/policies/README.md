@@ -22,7 +22,7 @@ EDC extension providing DSE-specific ODRL constraint functions (membership, gene
 
 ## Overview
 
-Eclipse EDC's ODRL policy engine ships generic operators (`EQ`, `HAS_PART`, ...) but no built-in notion of "does this participant hold a Verifiable Credential of type X with claim Y matching Z" — that has to be supplied as custom `AtomicConstraintRuleFunction`/`DynamicAtomicConstraintRuleFunction` implementations. This module supplies three such evaluated functions (membership check, arbitrary claim check, restricted catalog-discovery claim check), plus one declared-only function (`acceptedTerms`, see [Declared terms](#declared-terms-not-evaluated)), a `PolicyContext`/scope pair used by the authority's federated catalog to run the same evaluation *before* an offer is even published in the aggregated catalog, and a small patch to EDC's IATP/DCP scope derivation so the right credential types actually get requested from the holder's wallet.
+Eclipse EDC's ODRL policy engine ships generic operators (`EQ`, `HAS_PART`, ...) but no built-in notion of "does this participant hold a Verifiable Credential of type X with claim Y matching Z" — that has to be supplied as custom `AtomicConstraintRuleFunction`/`DynamicAtomicConstraintRuleFunction` implementations. This module supplies three such evaluated functions (membership check, arbitrary claim check, restricted catalog-discovery claim check), plus two declared-only functions (`acceptedTerms`, `elapsedTime`, see [Declared terms](#declared-terms-not-evaluated)), a `PolicyContext`/scope pair used by the authority's federated catalog to run the same evaluation *before* an offer is even published in the aggregated catalog, and a small patch to EDC's IATP/DCP scope derivation so the right credential types actually get requested from the holder's wallet.
 
 ## Problem it Solves
 
@@ -81,6 +81,8 @@ extensions/common/policies/
 │       ├── JsonPathCredentialConstraintFunction.java   # "GenericClaim.$.<Type>.<path>" EQ/NEQ/IN/HAS_PART/IS_NONE_OF
 │       ├── CatalogDiscoveryConstraintFunction.java     # "RestrictedDiscoveryClaim.$.<Type>.<path>", shared claim-evaluation logic, narrower scope binding
 │       ├── AcceptedTermsConstraintFunction.java  # declared-only acceptedTerms: validate EQ + absolute IRI, evaluate = tripwire
+│       ├── ElapsedTimeConstraintFunction.java    # declared-only odrl:elapsedTime on delete duties: validate lt/lteq + xsd:duration, evaluate = tripwire
+│       ├── DeclaredTermsPlacementValidator.java   # policy definition validator: delete/elapsedTime placement (permission duty or obligation only)
 │       ├── DeclaredTermsPolicyContext.java       # PolicyContext + eox.profile.declared scope, never evaluated
 │       ├── CatalogDiscoveryPolicyContext.java    # PolicyContext + CATALOG_DISCOVERY_SCOPE, used by federated-catalog-filter
 │       ├── CredentialTypePredicate.java          # Predicate<VerifiableCredential> matching by type suffix
@@ -135,7 +137,7 @@ Matches a holder whose `MembershipCredential.groups` claim contains `"EMDS"`, wh
 
 ## Declared terms (not evaluated)
 
-`odrl:reviewPolicy` (action, `http://www.w3.org/ns/odrl/2/reviewPolicy`) and `eox-policy:acceptedTerms` (left operand, both namespaces) are **declared, not evaluated** (#1064): the connector stores them in policy definitions and carries them in offers and agreements, but no negotiation, transfer, catalog or discovery check ever looks at them. Promotion to an enforced term is tracked by [#1009](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1009).
+`odrl:reviewPolicy` (action, `http://www.w3.org/ns/odrl/2/reviewPolicy`), `eox-policy:acceptedTerms` (left operand, both namespaces), `odrl:delete` (action) and `odrl:elapsedTime` (left operand) are **declared, not evaluated** (#1064, #1087): the connector stores them in policy definitions and carries them in offers and agreements, but no negotiation, transfer, catalog or discovery check ever looks at them. Promotion to an enforced term is tracked by [#1009](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1009).
 
 They are bound only to the scope `eox.profile.declared` (`DeclaredTermsPolicyContext`), which nothing evaluates. EDC's validation only needs a binding, whatever the scope, while `ScopeFilter` drops rules and constraints bound to a scope other than the evaluated one.
 
@@ -164,11 +166,41 @@ The function's `evaluate` is a tripwire: if it is ever reached it reports `Decla
 }
 ```
 
+### `odrl:delete` + `odrl:elapsedTime` (#1087)
+
+The ODRL core action `http://www.w3.org/ns/odrl/2/delete` and left operand `http://www.w3.org/ns/odrl/2/elapsedTime` are bound only to `eox.profile.declared`. They are full IRIs: there is no `eox-policy` namespace variant. Meaning: "the data is deleted within this time"; the reference event is the signature (finalization) of the contract agreement, where the period starts. Declared, not evaluated: nothing measures or enforces it. Rules, all rejected with a 400:
+
+- positions: `odrl:delete` only as the action of a permission duty (`odrl:duty` under a permission) or of a policy-level `odrl:obligation`; `odrl:elapsedTime` only as a direct `odrl:constraint` of such a delete duty or obligation. Rejected everywhere else, including a `Permission` or `Prohibition` action, a duty nested under a `Prohibition` (`odrl:prohibition` > `odrl:duty`), `odrl:consequence`, `odrl:remedy`, action `odrl:refinement` and logical constraints (`odrl:and`, ...). Messages: `Action odrl:delete is only allowed on a Duty of a Permission or on an obligation, but was used on a Permission` (or `Prohibition`, `consequence`, `remedy`, `duty`) and `Left operand odrl:elapsedTime is only allowed as a direct constraint of an odrl:delete duty or obligation (...)`. EDC binds terms per IRI and its own validator never visits consequences, remedies or refinements, so this is a dedicated `DeclaredTermsPlacementValidator`, registered by `PolicyEvaluationExtension` for `edc:PolicyDefinition` in the `JsonObjectValidatorRegistry` (required injection; composed with EDC's validator; create and update, `PUT` included);
+- a delete duty carrying `elapsedTime` is also checked at engine level: on another duty the function says `... is only allowed on a duty whose action is odrl:delete`;
+- operator `odrl:lt` or `odrl:lteq` only (no `odrl:eq`). `lt` with a zero duration (`PT0S`, `P0D`, ...) is unsatisfiable and rejected; `lteq PT0S` is accepted;
+- right operand: a plain-string `xsd:duration` of at most 64 characters (`P1Y2M`, `P30D`, `PT24H`, fractional seconds allowed); longer strings are rejected before parsing. Any value starting with `-` (`-P1D`, `-PT0S`), `24h`, the empty string, non-strings, malformed forms and the datatype IRI `http://www.w3.org/2001/XMLSchema#duration` are rejected. There is no maximum duration.
+
+Canonical form: the right operand is the plain string (`"PT24H"`). A typed literal `{"@value": "PT24H", "@type": "xsd:duration"}` is accepted on input (covered by a test through JSON-LD expansion, EDC's transformers and the engine), but EDC drops the `@type`, so catalog and agreement output carry the plain string. This is not a public contract until interoperability with standard ODRL clients and other connectors is checked (tracked on [eona-x/backlog#1087](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1087)). The function's `evaluate` is the same tripwire (`see #1087`).
+
+```json
+{
+  "@type": "odrl:Set",
+  "odrl:permission": [{
+    "odrl:action": "odrl:use",
+    "odrl:duty": [{
+      "odrl:action": "odrl:delete",
+      "odrl:constraint": [{
+        "odrl:leftOperand": {"@id": "odrl:elapsedTime"},
+        "odrl:operator": {"@id": "odrl:lteq"},
+        "odrl:rightOperand": "PT24H"
+      }]
+    }]
+  }]
+}
+```
+
 **Deprecated: `{"@id": "..."}` right operands.** `policy-definition-iri-right-operand` flattens `"odrl:rightOperand": {"@id": X}` to the string `X`, so policies written that way still pass validation. That form is deprecated and its support will be dropped: upstream EDC rejects it with a 400 since [eclipse-edc/Connector#6164](https://github.com/eclipse-edc/Connector/pull/6164) (a right operand is a literal, and an identifier is a plain string). Write the plain string. `{"@id"}` stays fine for `leftOperand`, `operator` and `action`.
 
 **Fail-open when everything is declared.** There is deliberately no guard: a policy whose permissions carry only declared terms evaluates as an empty policy, so it is open to every `FullMember`. `NonFullMemberDefaultDenyValidator` still applies at negotiation, transfer and discovery, and at catalog scope the offer is visible to all.
 
 **Second fail-open path.** A permission whose action is `odrl:reviewPolicy` is dropped whole by catalog, negotiation, transfer and discovery scopes, constraints included. Any `Membership`, `GenericClaim` or `RestrictedDiscoveryClaim` placed on it passes validation but is not enforced. Whether to reject such policies (all-declared permissions, evaluated constraints under a declared action, or `reviewPolicy` as a Permission action at all, allowing it only as a Duty or obligation) is a separate decision, tracked by [#1065](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1065).
+
+`odrl:delete` (#1087): rejected at the management API on create and update when used as a Permission or Prohibition action. At engine level a delete `Permission` still validates and is dropped whole at evaluation, constraints included (direct service or store calls, definitions stored before this check, `POST /policydefinitions/{id}/validate`); pinned by `engineLevel_deletePermissionAndProhibition_stillValidateAndAreDropped_seeBacklog1065`, see [#1065](https://gitlab.eona-x.org/eona-x/backlog/-/issues/1065).
 
 ## Error Reporting
 
@@ -296,7 +328,9 @@ No `@Setting` in this module.
 - `MembershipConstraintFunctionTest`, `CredentialTypePredicateTest`, `DefaultScopeExtractorTest`, `PolicyEvaluationExtensionTest`, `NonFullMemberDefaultDenyValidatorTest` — one test class per remaining class.
 - `JsonPathCredentialConstraintFunctionTest` / `CatalogDiscoveryConstraintFunctionTest` — parameterized `evaluate` matrix (EQ/NEQ/IN/HAS_PART/IS_NONE_OF, namespaced claim keys, nested paths) plus dedicated cases for: scalar `HAS_PART` (JSON-LD singleton collapse), list `HAS_PART`, Postgres array-literal string claim, JSON array string claim, empty list-encoded string. The two production classes still differ in their `IN` right-operand parsing (`CatalogDiscoveryConstraintFunction.parseToList` vs `JsonPathCredentialConstraintFunction.parseRightOperandForInOperator`/`parseArrayString`) and left-operand term (`GENERIC_CLAIM_CONSTRAINT` vs `RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT`, both resolved in every namespace via `PolicyConstants.claimTermIri`), but the claim-evaluation core (`evaluateClaims`/`evaluateField`/`evaluateCollectionField`/`sanitizeClaims`/`sanitizeLeftOperand`) that used to be duplicated between them now lives once in `CredentialsUtils` — the two test classes still test it independently through each subclass's `evaluate`.
 - `StablePolicyNamespaceTest` (#799) — every case under both namespaces, the stable result compared with its legacy twin: the three functions' `canHandle`/`evaluate`, the scope bindings, a real `PolicyEngineImpl` + `RuleBindingRegistryImpl` wired by `PolicyEvaluationExtension` (catalog, negotiation, transfer and catalog-discovery scopes), policy validation (stable left operands accepted, unknown terms still rejected), the `NonFullMemberDefaultDenyValidator` allow constraint, and the `eox-policy` prefix.
-- `DeclaredTermsTest` (#1064) — real engine: `reviewPolicy`/`acceptedTerms` pass validation (Duty and Permission, both namespaces), bad operators and non-IRI right operands (including compact IRIs such as `eox-policy:terms`) are rejected on both rule kinds, Prohibitions are rejected, the declared scope is registered and only these terms are bound to it, declared terms are filtered out at catalog, negotiation, transfer and discovery (FullMember permitted, Membership still denies), a declared-only policy and a `reviewPolicy` permission carrying an enforced constraint are stored and not enforced (#1065), and the function's `evaluate` is a tripwire.
+- `DeclaredElapsedTimeTest` (#1087) — real engine: a `delete` duty with `elapsedTime` passes validation as a permission duty and as a policy-level obligation; `elapsedTime` on a non-`delete` duty, a Permission or a Prohibition is rejected; operators `lt`/`lteq` only; the `xsd:duration` matrix (negative, malformed, `24h`, datatype IRI, 64-character limit, `lt` zero); `delete`/`elapsedTime` are bound to the declared scope only (no evaluated, `*` or future scope) and no other ODRL term leaks into it; declared terms are filtered out of the evaluated scopes; `evaluate` is a tripwire; the extension registers the declared terms placement validator.
+- `DeclaredTermsPlacementValidatorTest` (#1087) — on real JSON-LD expansion and hand-written expanded legacy action shapes: `delete` accepted on permission duties and obligations only (rejected on Permission, Prohibition, consequence, remedy); `elapsedTime` accepted only as a direct constraint of a delete duty or obligation (rejected on permissions, prohibitions, other duties, consequences, remedies, refinements, logical constraints).
+- `DeclaredTermsTest` (#1064) — real engine: `reviewPolicy`/`acceptedTerms` pass validation (Duty and Permission, both namespaces), bad operators and non-IRI right operands (including compact IRIs such as `eox-policy:terms`) are rejected on both rule kinds, Prohibitions are rejected, the declared scope is registered and only the declared terms are bound to it, declared terms are filtered out at catalog, negotiation, transfer and discovery (FullMember permitted, Membership still denies), a declared-only policy and a `reviewPolicy` permission carrying an enforced constraint are stored and not enforced (#1065), and the function's `evaluate` is a tripwire.
 - `NonFullMemberDefaultDenyValidatorTest` — calls `apply(Policy, C)` directly against fixture `ParticipantAgent`/`Policy`/VC data (same seam style as the constraint-function tests, no live `PolicyEngine`/DCP presentation); covers FullMember with/without allow, non-FullMember with matching/non-matching (wrong operator, wrong value, nested in a `MultiplicityConstraint`) allow, no-`MembershipCredential` with/without allow, and a malformed `vc` claim.
 - `IatpPatchExtensionTest` (#1037) — builds the extension through the EDC injector (`DependencyInjectionExtension`), so `dse.dcp.scope.alias` is read from config as at boot. For every `VcTypeScopeAlias` and each of the 5 `RequestPolicyContext`s, runs the registered post-validator and asserts it adds exactly `<alias>:VerifiableCredential:read`; an unset key gives the legacy alias; an empty or unknown value makes `initialize` throw an `EdcException` before any post-validator is registered.
 

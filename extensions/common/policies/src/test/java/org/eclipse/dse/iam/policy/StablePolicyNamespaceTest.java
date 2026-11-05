@@ -25,6 +25,7 @@ import org.eclipse.edc.spi.core.CoreConstants;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -121,6 +122,7 @@ class StablePolicyNamespaceTest {
         setField(extension, "ruleBindingRegistry", ruleBindingRegistry);
         setField(extension, "jsonLdService", jsonLd);
         setField(extension, "monitor", mock(Monitor.class));
+        setField(extension, "validatorRegistry", mock(JsonObjectValidatorRegistry.class));
         extension.initialize(mock(ServiceExtensionContext.class, Mockito.RETURNS_DEEP_STUBS));
     }
 

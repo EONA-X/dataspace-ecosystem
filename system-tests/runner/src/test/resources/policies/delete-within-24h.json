@@ -1,0 +1,26 @@
+{
+  "@context": {
+    "odrl": "http://www.w3.org/ns/odrl/2/",
+    "eox-policy": "https://eona-x.eu/vocabulary/odrl-profile#"
+  },
+  "@id": "delete-within-24h",
+  "policy": {
+    "@type": "odrl:Set",
+    "odrl:permission": [{
+      "odrl:action": { "@id": "odrl:use" },
+      "odrl:constraint": {
+        "odrl:leftOperand": { "@id": "eox-policy:Membership" },
+        "odrl:operator": { "@id": "odrl:eq" },
+        "odrl:rightOperand": "active"
+      },
+      "odrl:duty": [{
+        "odrl:action": { "@id": "odrl:delete" },
+        "odrl:constraint": {
+          "odrl:leftOperand": { "@id": "odrl:elapsedTime" },
+          "odrl:operator": { "@id": "odrl:lteq" },
+          "odrl:rightOperand": "PT24H"
+        }
+      }]
+    }]
+  }
+}

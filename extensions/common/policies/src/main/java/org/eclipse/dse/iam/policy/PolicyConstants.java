@@ -46,6 +46,16 @@ public interface PolicyConstants {
     String REVIEW_POLICY_ACTION = ODRL_SCHEMA + "reviewPolicy";
 
     /**
+     * The ODRL core {@code delete} action, declared but not evaluated (#1087). Full IRI only, no eox-policy variant.
+     */
+    String DELETE_ACTION = ODRL_SCHEMA + "delete";
+
+    /**
+     * The ODRL core {@code elapsedTime} left operand, declared but not evaluated (#1087). Full IRI only, no eox-policy variant.
+     */
+    String ELAPSED_TIME_CONSTRAINT = ODRL_SCHEMA + "elapsedTime";
+
+    /**
      * The IRIs of an eox-policy term, one per accepted namespace, stable first.
      */
     static List<String> termIris(String term) {

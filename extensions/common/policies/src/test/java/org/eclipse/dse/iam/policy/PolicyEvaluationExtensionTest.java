@@ -7,6 +7,7 @@ import org.eclipse.edc.policy.engine.spi.PolicyEngine;
 import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -124,6 +125,7 @@ class PolicyEvaluationExtensionTest {
         setField(extension, "ruleBindingRegistry", mock(RuleBindingRegistry.class));
         setField(extension, "jsonLdService", mock(JsonLd.class));
         setField(extension, "monitor", mock(Monitor.class));
+        setField(extension, "validatorRegistry", mock(JsonObjectValidatorRegistry.class));
 
         extension.initialize(mock(ServiceExtensionContext.class, Mockito.RETURNS_DEEP_STUBS));
 

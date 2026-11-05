@@ -12,6 +12,7 @@ import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
 
 import java.util.List;
 import java.util.Set;
@@ -19,6 +20,8 @@ import java.util.Set;
 import static org.eclipse.dse.iam.policy.CatalogDiscoveryPolicyContext.CATALOG_DISCOVERY_SCOPE;
 import static org.eclipse.dse.iam.policy.DeclaredTermsPolicyContext.DECLARED_SCOPE;
 import static org.eclipse.dse.iam.policy.PolicyConstants.ACCEPTED_TERMS_CONSTRAINT;
+import static org.eclipse.dse.iam.policy.PolicyConstants.DELETE_ACTION;
+import static org.eclipse.dse.iam.policy.PolicyConstants.ELAPSED_TIME_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.GENERIC_CLAIM_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.MEMBERSHIP_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT;
@@ -60,6 +63,9 @@ public class PolicyEvaluationExtension implements ServiceExtension {
     @Inject
     private Monitor monitor;
 
+    @Inject
+    private JsonObjectValidatorRegistry validatorRegistry;
+
 
     @Override
     public void initialize(ServiceExtensionContext context) {
@@ -68,6 +74,15 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         registerFunctions();
         registerBindings();
         registerPreValidators();
+        registerDefinitionValidators();
+    }
+
+    /**
+     * Composed with EDC's own policy definition validator (the registry adds, it does not replace): odrl:delete is
+     * rejected outside permission duties and obligations, elapsedTime outside their direct constraint (#1087).
+     */
+    private void registerDefinitionValidators() {
+        validatorRegistry.register(DeclaredTermsPlacementValidator.POLICY_DEFINITION_TYPE, new DeclaredTermsPlacementValidator());
     }
 
     /**
@@ -103,6 +118,8 @@ public class PolicyEvaluationExtension implements ServiceExtension {
 
         policyEngine.registerFunction(DeclaredTermsPolicyContext.class, Permission.class, new AcceptedTermsConstraintFunction<>());
         policyEngine.registerFunction(DeclaredTermsPolicyContext.class, Duty.class, new AcceptedTermsConstraintFunction<>());
+        // #1087: odrl:elapsedTime is declared on duties only (permission duties and policy-level obligations)
+        policyEngine.registerFunction(DeclaredTermsPolicyContext.class, Duty.class, new ElapsedTimeConstraintFunction<>());
     }
 
     private void registerPreValidators() {
@@ -124,6 +141,8 @@ public class PolicyEvaluationExtension implements ServiceExtension {
         // declared, not evaluated: bound to the declared scope only, so validation accepts them and every evaluator ignores them
         ruleBindingRegistry.bind(REVIEW_POLICY_ACTION, DECLARED_SCOPE);
         termIris(ACCEPTED_TERMS_CONSTRAINT).forEach(iri -> ruleBindingRegistry.bind(iri, DECLARED_SCOPE));
+        ruleBindingRegistry.bind(DELETE_ACTION, DECLARED_SCOPE);
+        ruleBindingRegistry.bind(ELAPSED_TIME_CONSTRAINT, DECLARED_SCOPE);
 
         for (var action : ADDITIONAL_ODRL_ACTIONS) {
             RULE_SCOPES.forEach(scope -> ruleBindingRegistry.bind(action, scope));
