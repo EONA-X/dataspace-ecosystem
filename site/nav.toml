@@ -55,7 +55,14 @@ pages = [
 [[section.group]]
 title = "Control plane"
 pages = [
+  "extensions/control-plane/control-plane-federated-catalog-filter",
   "extensions/control-plane/control-plane-migration",
+]
+
+[[section.group]]
+title = "Federated catalog"
+pages = [
+  "extensions/federated-catalog/filter",
 ]
 
 [[section.group]]
