@@ -6,6 +6,7 @@ import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.ext.WriterInterceptor;
 import jakarta.ws.rs.ext.WriterInterceptorContext;
+import org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties;
 import org.eclipse.dse.edc.spi.telemetryagent.DataConsumptionRecord;
 import org.eclipse.dse.edc.spi.telemetryagent.TelemetryRecordStore;
 import org.eclipse.edc.spi.monitor.Monitor;
@@ -17,14 +18,12 @@ import java.io.OutputStream;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.CONTRACT_ID_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.STATUS_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.TRACE_CONTEXT_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.TRACE_PARENT_HEADER;
+
 public class DataConsumptionMetricsPublisher implements ContainerResponseFilter, WriterInterceptor {
-
-    protected static final String CONTRACT_ID_HEADER = "Contract-Id";
-    protected static final String TRACE_PARENT_HEADER = "traceparent";
-
-    private static final String CONTRACT_ID_PROPERTY = "billing.contractId";
-    private static final String TRACE_CONTEXT_PROPERTY = "billing.traceContext";
-    private static final String STATUS_PROPERTY = "billing.status";
 
     private final TelemetryRecordStore telemetryRecordStore;
     private final Monitor monitor;
@@ -40,15 +39,16 @@ public class DataConsumptionMetricsPublisher implements ContainerResponseFilter,
 
     @Override
     public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) {
-        var contractIdOpt = Optional.ofNullable(requestContext.getHeaderString(CONTRACT_ID_HEADER));
+        // The agreement id is only ever the one the controller derived from the validated token.
+        // The client-supplied Contract-Id header is deliberately not read: the client chooses it.
+        var contractIdOpt = Optional.of(BillingRequestProperties.RESOLVED_AGREEMENT_ID_PROPERTY)
+                .map(requestContext::getProperty)
+                .filter(String.class::isInstance)
+                .map(String.class::cast);
         if (contractIdOpt.isEmpty()) {
-            // Nothing to bill: a request rejected before a contract was ever resolved (missing/
-            // invalid auth, bad input, ...) never carried a Contract-Id in the first place.
-            // This filter runs on every response including those, so throwing here would
-            // clobber an already-built error response (e.g. a clean 401) with a 500 — the
-            // request's own handler already reported whatever went wrong.
-            monitor.debug("[BillingConsumptionMetrics] no '%s' header on this response (status=%d) — skipping billing"
-                    .formatted(CONTRACT_ID_HEADER, responseContext.getStatus()));
+            // Don't throw: this filter runs on every response, including errors, and throwing
+            // would clobber the response the request's own handler already built.
+            skipBilling(responseContext.getStatus());
             return;
         }
         var contractId = contractIdOpt.get();
@@ -74,7 +74,7 @@ public class DataConsumptionMetricsPublisher implements ContainerResponseFilter,
             context.proceed();
         } finally {
             var contractId = (String) context.getProperty(CONTRACT_ID_PROPERTY);
-            // filter() only sets these properties once it has resolved a Contract-Id (see its own
+            // filter() only sets these properties once it has resolved an agreement id (see its own
             // early return) -- a null here means it never did, so there's nothing to bill.
             if (contractId != null) {
                 @SuppressWarnings("unchecked")
@@ -82,6 +82,16 @@ public class DataConsumptionMetricsPublisher implements ContainerResponseFilter,
                 var status = (int) context.getProperty(STATUS_PROPERTY);
                 publish(contractId, countingOutput.getCount(), status, traceContext);
             }
+        }
+    }
+
+    private void skipBilling(int status) {
+        var message = "[BillingConsumptionMetrics] no resolved agreement id on this response (status=%d) -- skipping billing".formatted(status);
+        if (status >= 200 && status < 300) {
+            // A successful response served without a billable agreement is a fail-open (see #1048).
+            monitor.warning(message);
+        } else {
+            monitor.debug(message);
         }
     }
 

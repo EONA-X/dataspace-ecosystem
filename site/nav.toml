@@ -7,7 +7,6 @@
 exclude = [
   "extensions/telemetry-agent/**",
   "extensions/common/store/sql/telemetry-store-sql/README.md",
-  "extensions/data-plane/data-plane-data-consumption-metrics/README.md",
   "site/README.md",
   # Template with placeholders, not a published page.
   "docs/templates/DOMAIN_README_TEMPLATE.md",
@@ -68,8 +67,10 @@ pages = [
 [[section.group]]
 title = "Data plane"
 pages = [
+  "extensions/data-plane/data-plane-data-consumption-metrics",
   "extensions/data-plane/data-plane-http-header-secrets",
   "extensions/data-plane/data-plane-migration",
+  "extensions/data-plane/data-plane-public-api-v2",
   "extensions/data-plane/sftp-source",
 ]
 

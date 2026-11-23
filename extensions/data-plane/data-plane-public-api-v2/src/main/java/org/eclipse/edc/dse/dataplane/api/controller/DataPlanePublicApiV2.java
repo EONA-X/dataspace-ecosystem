@@ -57,7 +57,7 @@ public interface DataPlanePublicApiV2 {
 
     @Operation(description = "Send `GET` data query to the Data Plane.",
             responses = {
-                    @ApiResponse(responseCode = "400", description = "Missing access token"),
+                    @ApiResponse(responseCode = "401", description = "Missing access token"),
                     @ApiResponse(responseCode = "403", description = "Access token is expired or invalid"),
                     @ApiResponse(responseCode = "500", description = "Failed to transfer data")
             }
@@ -66,7 +66,7 @@ public interface DataPlanePublicApiV2 {
 
     @Operation(description = "Send `HEAD` data query to the Data Plane.",
             responses = {
-                    @ApiResponse(responseCode = "400", description = "Missing access token"),
+                    @ApiResponse(responseCode = "401", description = "Missing access token"),
                     @ApiResponse(responseCode = "403", description = "Access token is expired or invalid"),
                     @ApiResponse(responseCode = "500", description = "Failed to transfer data")
             }
@@ -75,7 +75,7 @@ public interface DataPlanePublicApiV2 {
 
     @Operation(description = "Send `POST` data query to the Data Plane.",
             responses = {
-                    @ApiResponse(responseCode = "400", description = "Missing access token"),
+                    @ApiResponse(responseCode = "401", description = "Missing access token"),
                     @ApiResponse(responseCode = "403", description = "Access token is expired or invalid"),
                     @ApiResponse(responseCode = "500", description = "Failed to transfer data")
             }
@@ -84,7 +84,7 @@ public interface DataPlanePublicApiV2 {
 
     @Operation(description = "Send `PUT` data query to the Data Plane.",
             responses = {
-                    @ApiResponse(responseCode = "400", description = "Missing access token"),
+                    @ApiResponse(responseCode = "401", description = "Missing access token"),
                     @ApiResponse(responseCode = "403", description = "Access token is expired or invalid"),
                     @ApiResponse(responseCode = "500", description = "Failed to transfer data")
             }
@@ -93,7 +93,7 @@ public interface DataPlanePublicApiV2 {
 
     @Operation(description = "Send `DELETE` data query to the Data Plane.",
             responses = {
-                    @ApiResponse(responseCode = "400", description = "Missing access token"),
+                    @ApiResponse(responseCode = "401", description = "Missing access token"),
                     @ApiResponse(responseCode = "403", description = "Access token is expired or invalid"),
                     @ApiResponse(responseCode = "500", description = "Failed to transfer data")
             }
@@ -102,7 +102,7 @@ public interface DataPlanePublicApiV2 {
 
     @Operation(description = "Send `PATCH` data query to the Data Plane.",
             responses = {
-                    @ApiResponse(responseCode = "400", description = "Missing access token"),
+                    @ApiResponse(responseCode = "401", description = "Missing access token"),
                     @ApiResponse(responseCode = "403", description = "Access token is expired or invalid"),
                     @ApiResponse(responseCode = "500", description = "Failed to transfer data")
             }

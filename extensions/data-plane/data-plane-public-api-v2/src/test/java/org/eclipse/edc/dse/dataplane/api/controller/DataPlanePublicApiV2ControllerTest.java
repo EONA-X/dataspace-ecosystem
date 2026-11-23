@@ -16,7 +16,11 @@
 package org.eclipse.edc.dse.dataplane.api.controller;
 
 import io.restassured.specification.RequestSpecification;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.container.ContainerResponseContext;
+import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties;
 import org.eclipse.edc.connector.dataplane.spi.iam.DataPlaneAuthorizationService;
 import org.eclipse.edc.connector.dataplane.spi.pipeline.DataSource;
 import org.eclipse.edc.connector.dataplane.spi.pipeline.PipelineService;
@@ -36,9 +40,12 @@ import org.mockito.ArgumentCaptor;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
@@ -64,11 +71,16 @@ class DataPlanePublicApiV2ControllerTest extends RestControllerTestBase {
     private final PipelineService pipelineService = mock();
     private final DataAddressResolver dataAddressResolver = mock();
     private final DataPlaneAuthorizationService authorizationService = mock();
+    private final Function<String, Optional<String>> agreementIdResolver = mock();
+
+    private final AtomicReference<Object> capturedResolvedAgreementId = new AtomicReference<>();
 
     @BeforeEach
     void setup() {
         when(authorizationService.authorize(anyString(), anyMap()))
                 .thenReturn(Result.success(testDestAddress()));
+        // Default stub only, to avoid NPEs on unrelated tests -- see tests below for resolver cases.
+        when(agreementIdResolver.apply(anyString())).thenReturn(Optional.empty());
     }
 
     @Test
@@ -189,9 +201,56 @@ class DataPlanePublicApiV2ControllerTest extends RestControllerTestBase {
         assertThat(request.getProperties()).containsEntry("method", "POST").containsEntry("pathSegments", "any").containsEntry("queryParams", "foo=bar");
     }
 
+    @Test
+    void should_resolveAgreementIdServerSide_whenResolverReturnsOne() {
+        // Non-DSE consumer shape: no Contract-Id header anywhere in this request.
+        var token = UUID.randomUUID().toString();
+        var agreementId = "agreement-" + UUID.randomUUID();
+        when(agreementIdResolver.apply(token)).thenReturn(Optional.of(agreementId));
+        when(dataAddressResolver.resolve(any())).thenReturn(Result.success(testDestAddress()));
+        when(pipelineService.transfer(any(), any())).thenAnswer(i -> {
+            ((AsyncStreamingDataSink) i.getArgument(1)).transfer(new TestDataSource("application/something", "data"));
+            return CompletableFuture.completedFuture(StreamResult.success());
+        });
+
+        baseRequest()
+                .header(AUTHORIZATION, token)
+                .post("/any")
+                .then()
+                .statusCode(Response.Status.OK.getStatusCode());
+
+        assertThat(capturedResolvedAgreementId.get()).isEqualTo(agreementId);
+    }
+
+    @Test
+    void should_notFailRequest_whenResolverReturnsNothing() {
+        // Must not become a new fail-closed bug: authorize() already granted access.
+        var token = UUID.randomUUID().toString();
+        when(agreementIdResolver.apply(token)).thenReturn(Optional.empty());
+        when(dataAddressResolver.resolve(any())).thenReturn(Result.success(testDestAddress()));
+        when(pipelineService.transfer(any(), any())).thenAnswer(i -> {
+            ((AsyncStreamingDataSink) i.getArgument(1)).transfer(new TestDataSource("application/something", "data"));
+            return CompletableFuture.completedFuture(StreamResult.success());
+        });
+
+        baseRequest()
+                .header(AUTHORIZATION, token)
+                .post("/any")
+                .then()
+                .statusCode(Response.Status.OK.getStatusCode());
+
+        assertThat(capturedResolvedAgreementId.get()).isNull();
+    }
+
     @Override
     protected Object controller() {
-        return new DataPlanePublicApiV2Controller(pipelineService, Executors.newSingleThreadExecutor(), authorizationService);
+        return new DataPlanePublicApiV2Controller(pipelineService, Executors.newSingleThreadExecutor(), authorizationService, agreementIdResolver);
+    }
+
+    @Override
+    protected Object additionalResource() {
+        return (ContainerResponseFilter) (ContainerRequestContext requestContext, ContainerResponseContext responseContext) ->
+                capturedResolvedAgreementId.set(requestContext.getProperty(BillingRequestProperties.RESOLVED_AGREEMENT_ID_PROPERTY));
     }
 
     private RequestSpecification baseRequest() {

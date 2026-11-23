@@ -15,6 +15,7 @@
 package org.eclipse.edc.dse.dataplane.api;
 
 import org.eclipse.edc.connector.dataplane.spi.Endpoint;
+import org.eclipse.edc.connector.dataplane.spi.iam.DataPlaneAccessTokenService;
 import org.eclipse.edc.connector.dataplane.spi.iam.DataPlaneAuthorizationService;
 import org.eclipse.edc.connector.dataplane.spi.iam.PublicEndpointGeneratorService;
 import org.eclipse.edc.connector.dataplane.spi.pipeline.PipelineService;
@@ -72,6 +73,8 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
     @Inject
     private DataPlaneAuthorizationService authorizationService;
     @Inject
+    private DataPlaneAccessTokenService accessTokenService;
+    @Inject
     private PublicEndpointGeneratorService generatorService;
     @Inject
     private Hostname hostname;
@@ -83,7 +86,7 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        context.getMonitor().warning("The `data-plane-public-api-v2` has been deprecated, please provide an" +
+        context.getMonitor().warning("The `data-plane-public-api-v2` has been deprecated, please provide an " +
                 "alternative implementation for Http Proxy if needed");
 
         var portMapping = new PortMapping(PUBLIC, apiConfiguration.port(), apiConfiguration.path());
@@ -104,7 +107,7 @@ public class DataPlanePublicApiV2Extension implements ServiceExtension {
             generatorService.addGeneratorFunction("HttpData", dataAddress -> Endpoint.url(publicApiResponseUrl));
         }
 
-        var publicApiController = new DataPlanePublicApiV2Controller(pipelineService, executorService, authorizationService);
+        var publicApiController = new DataPlanePublicApiV2Controller(pipelineService, executorService, authorizationService, new AccessTokenAgreementIdResolver(accessTokenService));
         webService.registerResource(PUBLIC, publicApiController);
     }
 

@@ -14,6 +14,7 @@ import org.eclipse.edc.web.spi.WebService;
 import org.eclipse.edc.web.spi.configuration.PortMapping;
 import org.eclipse.edc.web.spi.configuration.PortMappingRegistry;
 
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 
 import static java.util.concurrent.Executors.newFixedThreadPool;
@@ -53,7 +54,8 @@ public class DataPlaneProxyApiExtension implements ServiceExtension {
 
         executorService = newFixedThreadPool(context.getSetting(THREAD_POOL_SIZE, DEFAULT_THREAD_POOL));
 
-        var controller = new DataPlanePublicApiV2Controller(pipelineService, executorService, new ConsumerDataPlaneAuthorizationService(edrStore));
+        // The consumer-leg "token" is the agreement id itself, already validated by the EDR lookup.
+        var controller = new DataPlanePublicApiV2Controller(pipelineService, executorService, new ConsumerDataPlaneAuthorizationService(edrStore), Optional::of);
         webService.registerResource(API_CONTEXT, controller);
         webService.registerResource(API_CONTEXT, new EdcApiExceptionMapper());
 

@@ -21,6 +21,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":spi:telemetry-agent-spi"))
     api(libs.edc.spi.http)
     api(libs.edc.spi.web)
     api(libs.edc.spi.dpf)

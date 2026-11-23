@@ -22,6 +22,8 @@ public class ConsumerDataPlaneAuthorizationService implements DataPlaneAuthoriza
     public static final String EDR_ENDPOINT = EDC_NAMESPACE + "endpoint";
     public static final String EDR_AUTH_KEY = HttpHeaders.AUTHORIZATION;
     public static final String EDR_AUTH_CODE = EDC_NAMESPACE + "authorization";
+    // Sent to the provider for information only: the billing publisher does not read it, the billed
+    // agreement id is derived server-side from the validated token (see BillingRequestProperties).
     public static final String CONTRACT_ID_HEADER = "Contract-Id";
 
     private final EndpointDataReferenceStore edrStore;

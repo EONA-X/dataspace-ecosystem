@@ -30,6 +30,7 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
+import org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties;
 import org.eclipse.edc.connector.dataplane.spi.iam.DataPlaneAuthorizationService;
 import org.eclipse.edc.connector.dataplane.spi.pipeline.PipelineService;
 import org.eclipse.edc.connector.dataplane.spi.response.TransferErrorResponse;
@@ -39,7 +40,9 @@ import org.eclipse.edc.spi.types.domain.transfer.DataFlowStartMessage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Function;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static jakarta.ws.rs.core.MediaType.WILDCARD;
@@ -48,6 +51,13 @@ import static jakarta.ws.rs.core.Response.Status.INTERNAL_SERVER_ERROR;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static jakarta.ws.rs.core.Response.status;
 
+/**
+ * Serves data-plane HTTP requests on any path: validates the access token, then streams the data
+ * from the source and sets the agreement id to bill as a request property.
+ *
+ * <p>Error responses: 401 when the {@code Authorization} header is missing, 403 when the token is
+ * not authorized, 500 when the transfer fails.
+ */
 @Path("{any:.*}")
 @Produces(WILDCARD)
 public class DataPlanePublicApiV2Controller implements DataPlanePublicApiV2 {
@@ -56,12 +66,24 @@ public class DataPlanePublicApiV2Controller implements DataPlanePublicApiV2 {
     private final DataFlowRequestSupplier requestSupplier;
     private final ExecutorService executorService;
     private final DataPlaneAuthorizationService authorizationService;
+    private final Function<String, Optional<String>> agreementIdResolver;
 
+    /**
+     * Creates the controller.
+     *
+     * @param pipelineService      Pipeline used to transfer data from the source to the response.
+     * @param executorService      Executor used to write the streamed response.
+     * @param authorizationService Validates the access token and resolves the source data address.
+     * @param agreementIdResolver  Derives the billed agreement id from the token that
+     *                             {@code authorizationService} just validated.
+     */
     public DataPlanePublicApiV2Controller(PipelineService pipelineService,
                                           ExecutorService executorService,
-                                          DataPlaneAuthorizationService authorizationService) {
+                                          DataPlaneAuthorizationService authorizationService,
+                                          Function<String, Optional<String>> agreementIdResolver) {
         this.pipelineService = pipelineService;
         this.authorizationService = authorizationService;
+        this.agreementIdResolver = agreementIdResolver;
         this.requestSupplier = new DataFlowRequestSupplier();
         this.executorService = executorService;
     }
@@ -144,6 +166,11 @@ public class DataPlanePublicApiV2Controller implements DataPlanePublicApiV2 {
             response.resume(error(FORBIDDEN, sourceDataAddress.getFailureMessages()));
             return;
         }
+
+        // Billing source of truth: the agreement id of the token authorize() just validated.
+        // An unresolved id only skips billing, access was already granted above.
+        agreementIdResolver.apply(token).ifPresent(agreementId ->
+                requestContext.setProperty(BillingRequestProperties.RESOLVED_AGREEMENT_ID_PROPERTY, agreementId));
 
         var startMessage = requestSupplier.apply(contextApi, sourceDataAddress.getContent());
 

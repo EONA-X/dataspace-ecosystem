@@ -6,6 +6,7 @@ import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.ext.WriterInterceptorContext;
 import org.eclipse.dse.edc.spi.telemetryagent.DataConsumptionRecord;
 import org.eclipse.dse.edc.spi.telemetryagent.TelemetryRecordStore;
+import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -17,9 +18,13 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.eclipse.edc.dse.dataplane.billing.DataConsumptionMetricsPublisher.CONTRACT_ID_HEADER;
-import static org.eclipse.edc.dse.dataplane.billing.DataConsumptionMetricsPublisher.TRACE_PARENT_HEADER;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.CONTRACT_ID_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.RESOLVED_AGREEMENT_ID_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.STATUS_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.TRACE_CONTEXT_PROPERTY;
+import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.TRACE_PARENT_HEADER;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -37,7 +42,9 @@ class DataConsumptionMetricsPublisherTest {
     private final Telemetry telemetry = mock();
     private final ContainerResponseContext responseContext = mock();
 
-    private final DataConsumptionMetricsPublisher publisher = new DataConsumptionMetricsPublisher(telemetryRecordStore, mock(), telemetry, PARTICIPANT_ID);
+    private final Monitor monitor = mock();
+
+    private final DataConsumptionMetricsPublisher publisher = new DataConsumptionMetricsPublisher(telemetryRecordStore, monitor, telemetry, PARTICIPANT_ID);
 
     @Test
     void filter_noEntity_publishesImmediatelyWithZeroSize() {
@@ -46,7 +53,7 @@ class DataConsumptionMetricsPublisherTest {
         traceContext.put(TRACE_PARENT_HEADER, "12345");
         when(responseContext.getEntity()).thenReturn(null);
         when(responseContext.getStatus()).thenReturn(400);
-        when(requestContext.getHeaderString(CONTRACT_ID_HEADER)).thenReturn(contractId);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(contractId);
         when(telemetry.getCurrentTraceContext()).thenReturn(traceContext);
 
         publisher.filter(requestContext, responseContext);
@@ -68,7 +75,7 @@ class DataConsumptionMetricsPublisherTest {
         traceContext.put(TRACE_PARENT_HEADER, "12345");
         when(responseContext.getEntity()).thenReturn("response-entity");
         when(responseContext.getStatus()).thenReturn(200);
-        when(requestContext.getHeaderString(CONTRACT_ID_HEADER)).thenReturn("contract-123");
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn("contract-123");
         when(telemetry.getCurrentTraceContext()).thenReturn(traceContext);
 
         publisher.filter(requestContext, responseContext);
@@ -84,30 +91,87 @@ class DataConsumptionMetricsPublisherTest {
         traceContext.put(TRACE_PARENT_HEADER, "12345");
         when(responseContext.getEntity()).thenReturn("response-entity");
         when(responseContext.getStatus()).thenReturn(200);
-        when(requestContext.getHeaderString(CONTRACT_ID_HEADER)).thenReturn(contractId);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(contractId);
         when(telemetry.getCurrentTraceContext()).thenReturn(traceContext);
 
         publisher.filter(requestContext, responseContext);
 
-        verify(requestContext).setProperty(eq("billing.contractId"), eq(contractId));
-        verify(requestContext).setProperty(eq("billing.traceContext"), eq(traceContext));
-        verify(requestContext).setProperty(eq("billing.status"), eq(200));
+        verify(requestContext).setProperty(eq(CONTRACT_ID_PROPERTY), eq(contractId));
+        verify(requestContext).setProperty(eq(TRACE_CONTEXT_PROPERTY), eq(traceContext));
+        verify(requestContext).setProperty(eq(STATUS_PROPERTY), eq(200));
     }
 
     @Test
-    void filter_missingContractId_skipsBillingWithoutThrowing() {
+    void filter_noResolvedAgreementId_error_skipsBillingWithoutThrowing() {
         // A request rejected before a contract was ever resolved (missing/invalid auth, bad
-        // input, ...) never carries a Contract-Id — this filter runs on every response,
+        // input, ...) has no resolved agreement id -- this filter runs on every response,
         // including those, and must not clobber an already-built error response (e.g. a
         // clean 401) with a 500 of its own.
         when(responseContext.getEntity()).thenReturn("response-entity");
         when(responseContext.getStatus()).thenReturn(401);
-        when(requestContext.getHeaderString(CONTRACT_ID_HEADER)).thenReturn(null);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(null);
 
         publisher.filter(requestContext, responseContext);
 
         verify(telemetryRecordStore, never()).save(any());
         verify(requestContext, never()).setProperty(any(), any());
+        verify(monitor, never()).warning(anyString());
+    }
+
+    @Test
+    void filter_noResolvedAgreementId_success_warnsBecauseItFailsOpen() {
+        when(responseContext.getEntity()).thenReturn("response-entity");
+        when(responseContext.getStatus()).thenReturn(200);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(null);
+
+        publisher.filter(requestContext, responseContext);
+
+        verify(telemetryRecordStore, never()).save(any());
+        verify(monitor).warning(anyString());
+    }
+
+    @Test
+    void filter_resolvedAgreementIdPresent_billsWithResolvedValue() {
+        // Non-DSE consumer shape: no Contract-Id header, only the resolved property.
+        var resolvedAgreementId = "agreement-123";
+        var traceContext = new HashMap<String, String>();
+        traceContext.put(TRACE_PARENT_HEADER, "12345");
+        when(responseContext.getEntity()).thenReturn(null);
+        when(responseContext.getStatus()).thenReturn(200);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(resolvedAgreementId);
+        when(telemetry.getCurrentTraceContext()).thenReturn(traceContext);
+
+        publisher.filter(requestContext, responseContext);
+
+        var recordCaptor = ArgumentCaptor.forClass(DataConsumptionRecord.class);
+        verify(telemetryRecordStore, times(1)).save(recordCaptor.capture());
+        assertThat(recordCaptor.getValue().getContractId()).isEqualTo(resolvedAgreementId);
+    }
+
+    @Test
+    void filter_clientSuppliedContractIdHeader_isNeverUsedForBilling() {
+        // The client chooses this header: it must neither bill nor override the resolved value.
+        when(responseContext.getEntity()).thenReturn(null);
+        when(responseContext.getStatus()).thenReturn(200);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(null);
+        when(requestContext.getHeaderString("Contract-Id")).thenReturn("contract-from-header");
+
+        publisher.filter(requestContext, responseContext);
+
+        verify(telemetryRecordStore, never()).save(any());
+        verify(requestContext, never()).getHeaderString(any());
+    }
+
+    @Test
+    void filter_nonStringResolvedAgreementId_skipsBillingWithoutThrowing() {
+        // A ClassCastException here would turn a 200 into a 500.
+        when(responseContext.getEntity()).thenReturn("response-entity");
+        when(responseContext.getStatus()).thenReturn(200);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn(42);
+
+        publisher.filter(requestContext, responseContext);
+
+        verify(telemetryRecordStore, never()).save(any());
     }
 
     @Test
@@ -133,7 +197,7 @@ class DataConsumptionMetricsPublisherTest {
         // filter_missingContractId_skipsBillingWithoutThrowing) -- aroundWriteTo still runs for
         // any response with a body, so it must not unbox a null billing.status into an NPE here.
         WriterInterceptorContext writerContext = mock();
-        when(writerContext.getProperty("billing.contractId")).thenReturn(null);
+        when(writerContext.getProperty(CONTRACT_ID_PROPERTY)).thenReturn(null);
         when(writerContext.getEntity()).thenReturn((StreamingOutput) out -> out.write("unauthorized".getBytes()));
         when(writerContext.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
         doAnswer(inv -> {
@@ -163,9 +227,9 @@ class DataConsumptionMetricsPublisherTest {
      */
     private DataConsumptionRecord invokeAroundWriteTo(String contractId, int status, HashMap<String, String> traceContext, StreamingOutput streamingOutput) throws IOException {
         WriterInterceptorContext writerContext = mock();
-        when(writerContext.getProperty("billing.contractId")).thenReturn(contractId);
-        when(writerContext.getProperty("billing.traceContext")).thenReturn(traceContext);
-        when(writerContext.getProperty("billing.status")).thenReturn(status);
+        when(writerContext.getProperty(CONTRACT_ID_PROPERTY)).thenReturn(contractId);
+        when(writerContext.getProperty(TRACE_CONTEXT_PROPERTY)).thenReturn(traceContext);
+        when(writerContext.getProperty(STATUS_PROPERTY)).thenReturn(status);
         when(writerContext.getEntity()).thenReturn(streamingOutput);
         when(writerContext.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
 
