@@ -155,7 +155,7 @@ public class KafkaTelemetryConsumerExtension implements ServiceExtension {
         monitor.info("Kafka telemetry consumer started for topic: " + topic + " (group: " + groupId + ")");
     }
 
-    private Properties buildConsumerProperties() {
+    Properties buildConsumerProperties() {
         Properties properties = new Properties();
         properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         properties.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
@@ -177,7 +177,11 @@ public class KafkaTelemetryConsumerExtension implements ServiceExtension {
             // Configure SSL truststore if provided
             if (sslTruststoreLocation != null) {
                 properties.put(SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG, sslTruststoreLocation);
-                properties.put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, sslTruststoreType);
+                var truststoreType = SslTruststoreType.fromString(sslTruststoreType);
+                properties.put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, truststoreType.name());
+                if (sslTruststorePassword != null && truststoreType.isPasswordAllowed()) {
+                    properties.put(SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG, sslTruststorePassword);
+                }
             }
         }
 

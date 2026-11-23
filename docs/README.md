@@ -11,6 +11,9 @@ documentation task follows.
 - A long flow (about 80 lines or more) goes to `flows/<flow>.md` next to the domain README, only when the domain README
   lives under `docs/<domain>/`. A domain README in the code tree keeps its flows inline or in its module READMEs, so
   that no non-module folder sits beside the modules.
+- A task-oriented guide (how to configure or operate something across modules) goes to `guides/<guide>.md` next to
+  the domain README, only when the domain README lives under `docs/<domain>/` (for example
+  `docs/telemetry/guides/configure-kafka-sasl-ssl.md`). The domain README links it.
 - Every module README starts from [the module README template](templates/MODULE_README_TEMPLATE.md) (Purpose, Usage,
   Configuration, Tests, References; Behavior is optional). The domain README stays short and links the module
   READMEs; configuration properties live in the module README, not in the domain README.

@@ -102,7 +102,7 @@ public class KafkaTelemetryRecordPublisherExtension implements ServiceExtension 
         }
     }
 
-    private Properties buildProducerProperties() {
+    Properties buildProducerProperties() {
         Properties properties = new Properties();
         setBasicProducerProperties(properties);
         setSecurityProperties(properties);
@@ -140,9 +140,10 @@ public class KafkaTelemetryRecordPublisherExtension implements ServiceExtension 
         if (sslTruststoreLocation != null) {
             properties.put(SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG, sslTruststoreLocation);
         }
-        if (sslTruststorePassword != null) {
+        var truststoreType = SslTruststoreType.fromString(sslTruststoreType);
+        if (sslTruststorePassword != null && truststoreType.isPasswordAllowed()) {
             properties.put(SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG, sslTruststorePassword);
         }
-        properties.put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, sslTruststoreType);
+        properties.put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, truststoreType.name());
     }
 }

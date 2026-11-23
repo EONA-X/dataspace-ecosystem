@@ -5,7 +5,8 @@
 # `{ path = ..., title = ... }` overrides the title taken from the page's first heading.
 
 exclude = [
-  "extensions/telemetry-agent/**",
+  # Internal notes of the telemetry-agent migration module, not published.
+  "extensions/telemetry-agent/telemetry-agent-migration/**",
   "extensions/common/store/sql/telemetry-store-sql/README.md",
   "site/README.md",
   # Template with placeholders, not a published page.
@@ -75,6 +76,13 @@ pages = [
 ]
 
 [[section.group]]
+title = "Telemetry"
+pages = [
+  "extensions/telemetry-agent/kafka-telemetry-record-publisher",
+  "extensions/telemetry-storage/telemetry-storage-kafka-consumer",
+]
+
+[[section.group]]
 title = "Identity hub & issuer"
 pages = [
   "extensions/identity-hub",
@@ -103,6 +111,8 @@ pages = [
   "docs/credentials/flows/attestation-issuance.md",
   "docs/credentials/flows/catalog-discovery-filter.md",
   "docs/reference/odrl-cheat-sheet.md",
+  { path = "docs/telemetry", title = "Telemetry" },
+  "docs/telemetry/guides/configure-kafka-sasl-ssl.md",
 ]
 
 [[section]]

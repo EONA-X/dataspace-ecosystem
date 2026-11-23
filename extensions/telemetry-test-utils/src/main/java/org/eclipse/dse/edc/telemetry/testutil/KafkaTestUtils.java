@@ -68,4 +68,25 @@ public final class KafkaTestUtils {
         }
         return builder.build();
     }
+
+    /**
+     * Builds a {@link TelemetryRecord} carrying the full set of properties expected by
+     * {@code TelemetryEventMapper.mapToEvent(...)} ({@code messageId}, {@code contractId},
+     * {@code participantId}, {@code responseStatusCode}, {@code responseSize}, {@code timestamp}),
+     * so that a record built with this overload is guaranteed to be persisted (not skipped as a
+     * permanent mapping error) once consumed.
+     */
+    public static TelemetryRecord buildTelemetryRecord(String contractId, String participantId, String messageId,
+                                                         int responseStatusCode, int responseSize) {
+        return TelemetryRecord.Builder.newInstance()
+                .id(UUID.randomUUID().toString())
+                .type(TYPE)
+                .property(CONTRACT_ID, contractId)
+                .property(PARTICIPANT_ID, participantId)
+                .property(MESSAGE_ID, messageId)
+                .property("responseStatusCode", responseStatusCode)
+                .property("responseSize", responseSize)
+                .property(TIMESTAMP, System.currentTimeMillis())
+                .build();
+    }
 }
