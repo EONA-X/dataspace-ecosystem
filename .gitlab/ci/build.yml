@@ -4,10 +4,11 @@ build:compile:
   rules:
     # Excludes schedule: the lourmel-e2e cron only needs test:e2e-build-push-deploy + test:e2e
     # (see test.yml), not a full main-branch build/test/deploy pass.
+    # Only main writes the shared cache; MRs read it, so one MR can't pollute the others'.
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"
+      variables:
+        CACHE_POLICY: "pull-push"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  variables:
-    CACHE_POLICY: "pull-push"
   script:
     - ./gradlew classes testClasses --build-cache
   artifacts:
@@ -16,7 +17,10 @@ build:compile:
       - "**/build/classes/"
       - "**/build/resources/"
       - "**/build/generated/"
-    expire_in: 1 hour
+      # previous-compilation-data.bin: without it downstream jobs recompile everything.
+      - "**/build/tmp/compile*/"
+    # 1 day, not 1 hour: late retries and manual test:e2e need these artifacts.
+    expire_in: 1 day
 
 build:openapi:
   extends: .gradle
