@@ -110,7 +110,8 @@ pages = [
   { path = "docs/credentials", title = "Credentials" },
   "docs/credentials/flows/attestation-issuance.md",
   "docs/credentials/flows/catalog-discovery-filter.md",
-  "docs/reference/odrl-cheat-sheet.md",
+  "docs/reference/odrl-cheatsheet.md",
+  "docs/reference/eclipse-projects-cheatsheet.md",
   { path = "docs/telemetry", title = "Telemetry" },
   "docs/telemetry/guides/configure-kafka-sasl-ssl.md",
 ]

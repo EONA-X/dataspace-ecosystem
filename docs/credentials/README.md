@@ -137,7 +137,7 @@ every offer against the participant's VCs and returns only the passing offers. D
 ## References
 
 - [extensions/common/policies/README.md](../../extensions/common/policies/README.md): constraint functions, namespaces, testing.
-- [ODRL cheat sheet](../reference/odrl-cheat-sheet.md).
+- [ODRL cheat sheet](../reference/odrl-cheatsheet.md).
 - [issuer-service-migration README](../../extensions/issuer-service/issuer-service-migration/README.md).
 - System test provisioning of attestation and credential definitions:
   `system-tests/runner/src/testFixtures/java/org/eclipse/edc/test/system/AbstractAuthority.java`.

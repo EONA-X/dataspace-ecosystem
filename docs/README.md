@@ -31,7 +31,7 @@ docs/
   README.md        this guide
   templates/       domain and module README templates (excluded from the site)
   <domain>/        domain README and its flows/, e.g. credentials/
-  reference/       short lookup pages, e.g. odrl-cheat-sheet.md
+  reference/       short lookup pages, e.g. odrl-cheatsheet.md
   api/             API collections (Postman JSON)
   devlog/          dated investigation notes, e.g. 2026-09-11-edc-0.15-upgrade-guide.md
 ```

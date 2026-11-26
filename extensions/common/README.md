@@ -90,7 +90,7 @@ Two independent pieces act at different moments:
    `Membership` to catalog, negotiation, transfer and catalog discovery; `GenericClaim` to negotiation
    and transfer only; `RestrictedDiscoveryClaim` to catalog discovery, negotiation and transfer. DSE
    terms are described in [policies/README.md](policies/README.md); generic ODRL syntax, and what this
-   dataspace binds, in [docs/reference/odrl-cheat-sheet.md](../../docs/reference/odrl-cheat-sheet.md).
+   dataspace binds, in [docs/reference/odrl-cheatsheet.md](../../docs/reference/odrl-cheatsheet.md).
 
 ## Operations
 
@@ -118,7 +118,7 @@ Two independent pieces act at different moments:
 - Module READMEs: see the table in "Architecture and modules". Each carries the sections of
   `docs/templates/MODULE_README_TEMPLATE.md` (Purpose, Usage, Configuration, Tests, References);
   `flyway-core` and `policies` keep additional sections between them.
-- [ODRL cheat sheet](../../docs/reference/odrl-cheat-sheet.md): generic ODRL syntax and the actions and
+- [ODRL cheat sheet](../../docs/reference/odrl-cheatsheet.md): generic ODRL syntax and the actions and
   left operands bound in this dataspace. DSE terms in detail: [policies/README.md](policies/README.md).
 - Checkstyle: the suppressions in force are `resources/suppressions.xml`, loaded by `SuppressionFilter` in
   `resources/checkstyle.xml` as `${config_loc}/suppressions.xml` (`configDirectory` is `resources/`, root

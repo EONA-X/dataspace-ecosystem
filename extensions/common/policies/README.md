@@ -368,5 +368,5 @@ All three scenarios above passed against the real deployment, confirming `parseL
 ## References
 
 - Domain README: [common](../README.md), section "ODRL policy evaluation with DID validation".
-- [ODRL cheat sheet](../../../docs/reference/odrl-cheat-sheet.md): generic ODRL syntax, and a summary
+- [ODRL cheat sheet](../../../docs/reference/odrl-cheatsheet.md): generic ODRL syntax, and a summary
   of the actions and left operands bound in this dataspace. The DSE terms are specified here.

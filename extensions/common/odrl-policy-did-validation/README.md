@@ -38,4 +38,4 @@ No `@Setting` in this module.
 ## References
 
 - Domain README: [common](../README.md), section "ODRL policy evaluation with DID validation".
-- [ODRL cheat sheet](../../../docs/reference/odrl-cheat-sheet.md)
+- [ODRL cheat sheet](../../../docs/reference/odrl-cheatsheet.md)
