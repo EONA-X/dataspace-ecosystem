@@ -18,6 +18,8 @@
 # resource_group/gradle scope stay per-job -- those differ for real reasons.
 .docker-build-push:
   extends: .gradle
+  # Overrides .gradle: an auto-cancelled push leaves `latest` (or the E2E VM) half-updated.
+  interruptible: false
   services:
     - name: ${REGISTRY_DIND_IMAGE}
       alias: docker

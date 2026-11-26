@@ -25,6 +25,8 @@ deploy:docker-push:
   stage: deploy
   rules:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"
+  # Shared with deploy:dev: two close merges on main must push and deploy one after the other.
+  resource_group: deploy-dev
   needs:
     - job: build:compile
     - job: test:unit
@@ -96,6 +98,7 @@ deploy:dev:
   stage: deploy
   rules:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"
+  resource_group: deploy-dev
   needs:
     - job: deploy:docker-push
       artifacts: true
