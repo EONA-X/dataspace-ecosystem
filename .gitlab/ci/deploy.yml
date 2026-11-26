@@ -128,7 +128,8 @@ deploy:uat:
 deploy:manual:
   stage: deploy
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
+    # Protected refs only: unprotected branches must not reach uat/prd.
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_REF_PROTECTED == "true"
       when: manual
   needs: []
   image: ${DOCKER_IMAGE}
@@ -145,5 +146,10 @@ deploy:manual:
       if [ "${DEPLOY_ENVIRONMENT}" = "prd" ]; then
         echo "WARNING: deploy_environment=prd forces deploy_mode=merge_request (was ${DEPLOY_MODE})" >&2
         DEPLOY_MODE="merge_request"
+        # `latest` moves on every main commit: the reviewed MR would not pin what gets deployed.
+        case "${DEPLOY_TAG}" in
+          sha-*|[0-9]*.[0-9]*.[0-9]*) ;;
+          *) echo "ERROR: deploy_environment=prd requires deploy_tag sha-<commit> or X.Y.Z (got '${DEPLOY_TAG}')" >&2; exit 1 ;;
+        esac
       fi
     - ./scripts/deploy.sh --environment "${DEPLOY_ENVIRONMENT}" --mode "${DEPLOY_MODE}" --tag "${DEPLOY_TAG}" --include "${DEPLOY_INCLUDE}"
