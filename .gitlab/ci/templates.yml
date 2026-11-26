@@ -4,9 +4,7 @@
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/cache"
     CACHE_POLICY: "pull"
   cache:
-    key:
-      files:
-        - gradle/wrapper/gradle-wrapper.properties
+    key: gradle-main
     paths:
       - cache/caches/
       - cache/notifications/

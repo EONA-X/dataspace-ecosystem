@@ -17,9 +17,7 @@ build:compile:
       - "**/build/classes/"
       - "**/build/resources/"
       - "**/build/generated/"
-      # previous-compilation-data.bin: without it downstream jobs recompile everything.
       - "**/build/tmp/compile*/"
-    # 1 day, not 1 hour: late retries and manual test:e2e need these artifacts.
     expire_in: 1 day
 
 build:openapi:
