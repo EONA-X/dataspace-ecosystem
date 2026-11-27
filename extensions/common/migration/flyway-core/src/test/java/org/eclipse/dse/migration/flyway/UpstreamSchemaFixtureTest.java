@@ -51,6 +51,9 @@ class UpstreamSchemaFixtureTest {
             "contract-definition-schema.sql",
             "policy-monitor-schema.sql",
             "edr-index-schema.sql",
+            // federated catalog stores, in the control-plane BOM since EDC 0.17
+            "cache-schema.sql",
+            "target-node-directory-schema.sql",
             "dataplane-schema.sql",
             "dataplane-instance-schema.sql",
             "telemetry-record-schema.sql",
@@ -60,6 +63,7 @@ class UpstreamSchemaFixtureTest {
             "did-schema.sql",
             "keypairs-schema.sql",
             "participant-context-schema.sql",
+            "participant-context-config-schema.sql",
             "sts-client-schema.sql",
             "credential-offer-schema.sql",
             "holder-credential-request-schema.sql",

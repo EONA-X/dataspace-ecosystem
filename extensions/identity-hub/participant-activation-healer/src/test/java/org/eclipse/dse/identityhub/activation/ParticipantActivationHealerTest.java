@@ -1,10 +1,10 @@
 package org.eclipse.dse.identityhub.activation;
 
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextCreated;
-import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantContext;
-import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantContextState;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
+import org.eclipse.edc.participantcontext.spi.types.ParticipantContextState;
 import org.eclipse.edc.spi.event.EventEnvelope;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.ServiceResult;
@@ -32,7 +32,7 @@ class ParticipantActivationHealerTest {
     private static final String PARTICIPANT_CONTEXT_ID = "participant-1";
 
     private final Monitor monitor = mock(Monitor.class);
-    private final ParticipantContextService participantContextService = mock(ParticipantContextService.class);
+    private final IdentityHubParticipantContextService participantContextService = mock(IdentityHubParticipantContextService.class);
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
     // 2 near-instant retries instead of the real 3/8/20/45s schedule, so the test doesn't wait ~76s.
     private final ParticipantActivationHealer healer =
@@ -52,7 +52,7 @@ class ParticipantActivationHealerTest {
 
     @Test
     void on_activeManifest_alreadyActivated_shouldNotForceReactivate() {
-        var context = mock(ParticipantContext.class);
+        var context = mock(IdentityHubParticipantContext.class);
         when(context.getStateAsEnum()).thenReturn(ParticipantContextState.ACTIVATED);
         when(participantContextService.getParticipantContext(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.success(context));
 
@@ -66,7 +66,7 @@ class ParticipantActivationHealerTest {
     void on_activeManifest_deactivatedAfterCreation_shouldNotForceReactivate() {
         // Regression test: a participant deliberately deactivated right after creation must not get
         // silently re-activated by the healer just because it isn't ACTIVATED.
-        var context = mock(ParticipantContext.class);
+        var context = mock(IdentityHubParticipantContext.class);
         when(context.getStateAsEnum()).thenReturn(ParticipantContextState.DEACTIVATED);
         when(participantContextService.getParticipantContext(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.success(context));
 
@@ -78,7 +78,7 @@ class ParticipantActivationHealerTest {
 
     @Test
     void on_activeManifest_stuckInCreated_shouldForceActivateOnEveryAttemptThenGiveUp() {
-        var context = mock(ParticipantContext.class);
+        var context = mock(IdentityHubParticipantContext.class);
         when(context.getStateAsEnum()).thenReturn(ParticipantContextState.CREATED);
         when(participantContextService.getParticipantContext(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.success(context));
         when(participantContextService.updateParticipant(eq(PARTICIPANT_CONTEXT_ID), any())).thenReturn(ServiceResult.success());
@@ -92,7 +92,7 @@ class ParticipantActivationHealerTest {
 
     @Test
     void on_activeManifest_stuckInCreated_shouldCallActivateOnTheParticipant() {
-        var context = mock(ParticipantContext.class);
+        var context = mock(IdentityHubParticipantContext.class);
         when(context.getStateAsEnum()).thenReturn(ParticipantContextState.CREATED);
         when(participantContextService.getParticipantContext(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.success(context));
         when(participantContextService.updateParticipant(eq(PARTICIPANT_CONTEXT_ID), any())).thenReturn(ServiceResult.success());
@@ -100,7 +100,7 @@ class ParticipantActivationHealerTest {
         healer.on(eventFor(PARTICIPANT_CONTEXT_ID, true));
 
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<Consumer<ParticipantContext>> captor = ArgumentCaptor.forClass(Consumer.class);
+        ArgumentCaptor<Consumer<IdentityHubParticipantContext>> captor = ArgumentCaptor.forClass(Consumer.class);
         verify(participantContextService, timeout(2000).atLeastOnce()).updateParticipant(eq(PARTICIPANT_CONTEXT_ID), captor.capture());
 
         captor.getValue().accept(context);

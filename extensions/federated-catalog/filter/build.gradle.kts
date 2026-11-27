@@ -26,17 +26,18 @@ dependencies {
     implementation(libs.edc.spi.contract)
     implementation(project(":extensions:common:policies"))
     implementation(libs.edc.spi.catalog)
-    implementation(libs.edc.federated.catalog.core)
     api(libs.edc.spi.controlplane)
     implementation(libs.edc.spi.identity.did)
     implementation(libs.edc.spi.transform)
     implementation(libs.edc.lib.transform)
     implementation(libs.edc.protocol.dsp.catalog)
+    implementation(libs.edc.spi.dsp2025)
     implementation(libs.edc.lib.jerseyproviders)
     implementation(libs.edc.spi.control.plane.transform)
     testImplementation(libs.edc.core.junit)
     testImplementation(libs.edc.lib.jsonld)
-    testImplementation(libs.edc.federated.catalog.core)
+    testImplementation(libs.edc.protocol.dsp.catalog.transform.v2025)
+    testImplementation(libs.edc.lib.query)
 }
 
 tasks.test {

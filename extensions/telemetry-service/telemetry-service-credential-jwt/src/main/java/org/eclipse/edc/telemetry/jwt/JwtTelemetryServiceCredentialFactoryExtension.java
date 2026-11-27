@@ -1,7 +1,7 @@
 package org.eclipse.edc.telemetry.jwt;
 
 import org.eclipse.dse.spi.telemetry.TelemetryServiceCredentialFactory;
-import org.eclipse.edc.jwt.signer.spi.JwsSignerProvider;
+import org.eclipse.edc.jwt.spi.signer.JwsSignerProvider;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;

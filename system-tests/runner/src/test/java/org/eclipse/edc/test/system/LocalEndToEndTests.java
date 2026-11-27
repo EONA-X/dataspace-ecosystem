@@ -682,9 +682,9 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
                 assertThat(state).isEqualTo(ContractNegotiationStates.TERMINATED.name());
             });
-            CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId).then().statusCode(200);
-            CONSUMER.participantClient().baseManagementRequest().delete("/v3/contractnegotiations/" + negoId).then().statusCode(204);
-            CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId).then().statusCode(404);
+            CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId).then().statusCode(200);
+            CONSUMER.participantClient().managementV3Request().delete("/contractnegotiations/" + negoId).then().statusCode(204);
+            CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId).then().statusCode(404);
         }
 
         @Test
@@ -694,7 +694,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
                 assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
 
-                var agreementId = CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId)
+                var agreementId = CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId)
                         .then().statusCode(200).extract().body().jsonPath().getString("contractAgreementId");
                 assertThat(agreementId).isNotNull();
             });
@@ -711,7 +711,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
                 assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
 
-                var agreementId = CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId)
+                var agreementId = CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId)
                         .then().statusCode(200).extract().body().jsonPath().getString("contractAgreementId");
                 assertThat(agreementId).isNotNull();
             });
@@ -739,7 +739,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
                 assertThat(state).isEqualTo(ContractNegotiationStates.TERMINATED.name());
             });
-            CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId).then().statusCode(200);
+            CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId).then().statusCode(200);
         }
 
         @Test
@@ -752,7 +752,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
                 assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
 
-                var agreementId = CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId)
+                var agreementId = CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId)
                         .then().statusCode(200).extract().body().jsonPath().getString("contractAgreementId");
                 assertThat(agreementId).isNotNull();
             });
@@ -768,7 +768,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 var state = CONSUMER.participantClient().getContractNegotiationState(negoId);
                 assertThat(state).isEqualTo(ContractNegotiationStates.TERMINATED.name());
             });
-            CONSUMER.participantClient().baseManagementRequest().get("/v3/contractnegotiations/" + negoId).then().statusCode(200);
+            CONSUMER.participantClient().managementV3Request().get("/contractnegotiations/" + negoId).then().statusCode(200);
         }
 
         @Test
@@ -795,7 +795,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
         }
 
         public static String getContractIdFromTransferProcess(AbstractParticipant consumer, String transferProcessId) {
-            return consumer.participantClient().baseManagementRequest().get("/v3/transferprocesses/" + transferProcessId).then().statusCode(200).extract().body().jsonPath().getString("contractId");
+            return consumer.participantClient().managementV3Request().get("/transferprocesses/" + transferProcessId).then().statusCode(200).extract().body().jsonPath().getString("contractId");
         }
 
         /**
@@ -812,11 +812,11 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                             "operator", "=",
                             "operandRight", consumerTransferProcessId
                     )));
-            return provider.participantClient().baseManagementRequest()
+            return provider.participantClient().managementV3Request()
                     .contentType(ContentType.JSON)
                     .body(filter)
                     .when()
-                    .post("/v3/transferprocesses/request")
+                    .post("/transferprocesses/request")
                     .then()
                     .log().ifError()
                     .statusCode(200)
@@ -868,7 +868,7 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
         }
 
         protected void transferProcess(AbstractParticipant consumer, AbstractParticipant provider, String contractId) {
-            var providerUrl = provider.controlPlaneProtocolUrl();
+            var providerUrl = provider.controlPlaneProtocolUrl() + "/2025-1";
             var consumerDid = consumer.did();
             var body = Map.of(
                     "@context", Map.of(
@@ -876,16 +876,16 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                     ),
                     "@type", "TransferRequest",
                     "counterPartyAddress", providerUrl,
-                    "protocol", "dataspace-protocol-http",
+                    "protocol", "dataspace-protocol-http:2025-1",
                     "connectorId", consumerDid,
                     "contractId", contractId,
                     "transferType", "HttpData-PULL"
             );
-            consumer.participantClient().baseManagementRequest()
+            consumer.participantClient().managementV3Request()
                     .contentType(ContentType.JSON)
                     .body(body)
                     .when()
-                    .post("/v3/transferprocesses")
+                    .post("/transferprocesses")
                     .then()
                     .log().ifError()
                     .statusCode(200);
@@ -901,21 +901,21 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                     "eonax:reason", reason
             );
 
-            participant.participantClient().baseManagementRequest()
+            participant.participantClient().managementV3Request()
                     .contentType(ContentType.JSON)
                     .body(body)
                     .when()
-                    .post("/v3/contractagreements/retirements")
+                    .post("/contractagreements/retirements")
                     .then()
                     .log().ifError()
                     .statusCode(204);
         }
 
         private void reactivateAgreement(AbstractParticipant participant, String contractId) {
-            participant.participantClient().baseManagementRequest()
+            participant.participantClient().managementV3Request()
                     .contentType(ContentType.JSON)
                     .when()
-                    .delete("/v3/contractagreements/retirements/" + contractId)
+                    .delete("/contractagreements/retirements/" + contractId)
                     .then()
                     .log().ifError()
                     .statusCode(204);
@@ -932,8 +932,8 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
         void policy_definition_tdac_terms_is_stored_with_declared_terms() {
             // creation is proven by this GET: the definition is provisioned in beforeAll (a rejected POST fails
             // loudly there) after the database reset, so a stale definition cannot satisfy it
-            var response = PROVIDER.participantClient().baseManagementRequest()
-                    .get("/v3/policydefinitions/" + TDAC_TERMS_POLICY_ID)
+            var response = PROVIDER.participantClient().managementV3Request()
+                    .get("/policydefinitions/" + TDAC_TERMS_POLICY_ID)
                     .then()
                     .log().ifError()
                     .statusCode(200)
@@ -966,12 +966,12 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
             });
 
-            var agreementId = CONSUMER.participantClient().baseManagementRequest()
-                    .get("/v3/contractnegotiations/" + negoId)
+            var agreementId = CONSUMER.participantClient().managementV3Request()
+                    .get("/contractnegotiations/" + negoId)
                     .then().statusCode(200)
                     .extract().body().jsonPath().getString("contractAgreementId");
-            var agreement = CONSUMER.participantClient().baseManagementRequest()
-                    .get("/v3/contractagreements/" + agreementId)
+            var agreement = CONSUMER.participantClient().managementV3Request()
+                    .get("/contractagreements/" + agreementId)
                     .then().log().ifError().statusCode(200)
                     .extract().body().asString();
 
@@ -982,8 +982,8 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
 
         @Test
         void policy_definition_delete_within_24h_is_stored_with_declared_duty() {
-            var response = PROVIDER.participantClient().baseManagementRequest()
-                    .get("/v3/policydefinitions/" + DELETE_WITHIN_24H_POLICY_ID)
+            var response = PROVIDER.participantClient().managementV3Request()
+                    .get("/policydefinitions/" + DELETE_WITHIN_24H_POLICY_ID)
                     .then()
                     .log().ifError()
                     .statusCode(200)
@@ -1011,12 +1011,12 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 assertThat(state).isEqualTo(ContractNegotiationStates.FINALIZED.name());
             });
 
-            var agreementId = CONSUMER.participantClient().baseManagementRequest()
-                    .get("/v3/contractnegotiations/" + negoId)
+            var agreementId = CONSUMER.participantClient().managementV3Request()
+                    .get("/contractnegotiations/" + negoId)
                     .then().statusCode(200)
                     .extract().body().jsonPath().getString("contractAgreementId");
-            var agreement = CONSUMER.participantClient().baseManagementRequest()
-                    .get("/v3/contractagreements/" + agreementId)
+            var agreement = CONSUMER.participantClient().managementV3Request()
+                    .get("/contractagreements/" + agreementId)
                     .then().log().ifError().statusCode(200)
                     .extract().body().asString();
 
@@ -1079,10 +1079,10 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                                                     "odrl:leftOperand", Map.of("@id", "odrl:elapsedTime"),
                                                     "odrl:operator", Map.of("@id", "odrl:lteq"),
                                                     "odrl:rightOperand", ELAPSED_TIME_PT24H)))))));
-            PROVIDER.participantClient().baseManagementRequest()
+            PROVIDER.participantClient().managementV3Request()
                     .contentType(JSON)
                     .body(valid)
-                    .post("/v3/policydefinitions")
+                    .post("/policydefinitions")
                     .then()
                     .log().ifError()
                     .statusCode(200);
@@ -1094,10 +1094,10 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                     "policy", Map.of(
                             "@type", "odrl:Set",
                             "odrl:permission", List.of(Map.of("odrl:action", Map.of("@id", "odrl:delete")))));
-            var body = PROVIDER.participantClient().baseManagementRequest()
+            var body = PROVIDER.participantClient().managementV3Request()
                     .contentType(JSON)
                     .body(invalid)
-                    .put("/v3/policydefinitions/" + id)
+                    .put("/policydefinitions/" + id)
                     .then()
                     .log().ifError()
                     .statusCode(400)
@@ -1105,8 +1105,8 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
             assertThat(body).contains("odrl:delete").contains("only allowed on a Duty").contains("Permission");
 
             // the stored definition is unchanged: its permission still carries the delete duty
-            var stored = PROVIDER.participantClient().baseManagementRequest()
-                    .get("/v3/policydefinitions/" + id)
+            var stored = PROVIDER.participantClient().managementV3Request()
+                    .get("/policydefinitions/" + id)
                     .then()
                     .statusCode(200)
                     .extract().body().asString();
@@ -1179,10 +1179,10 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                     "@type", "PolicyDefinition",
                     "@id", "rejected-" + UUID.randomUUID(),
                     "policy", policy);
-            return PROVIDER.participantClient().baseManagementRequest()
+            return PROVIDER.participantClient().managementV3Request()
                     .contentType(JSON)
                     .body(definition)
-                    .post("/v3/policydefinitions")
+                    .post("/policydefinitions")
                     .then()
                     .log().ifError()
                     .statusCode(400)

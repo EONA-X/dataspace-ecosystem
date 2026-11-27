@@ -41,9 +41,11 @@ for pair in $(cat "${PAIRS_FILE}"); do
   "
 done
 
+# Chart 0.1.0 has no startupProbe: runtimes restarted together get killed by liveness and need ~4 min to settle.
+HEALTHY_TIMEOUT="${HEALTHY_TIMEOUT:-600s}"
 for pair in $(cat "${PAIRS_FILE}"); do
   participant="${pair%%:*}"
   module="${pair##*:}"
   app="${APP_PREFIX}-${participant}-${module}"
-  ssh "ubuntu@${VM_IP}" "kubectl wait --for=jsonpath='{.status.health.status}'=Healthy application/${app} -n argocd --timeout=180s"
+  ssh "ubuntu@${VM_IP}" "kubectl wait --for=jsonpath='{.status.health.status}'=Healthy application/${app} -n argocd --timeout=${HEALTHY_TIMEOUT}"
 done

@@ -17,7 +17,7 @@ Extensions (listed in `META-INF/services/org.eclipse.edc.spi.system.ServiceExten
   injected `CredentialStore`, with `@Provider(isDefault = false)`.
 
 Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-membership`, where
-`Versions.UNSTABLE` is `/v1alpha` (IdentityHub `issuer-admin-api-configuration`)
+`Versions.UNSTABLE` is `/v1beta` (IdentityHub `issuer-admin-api-configuration`)
 (`MembershipAttestationApiController`, contract in `MembershipAttestationAdminApi`, body
 `MembershipAttestationDto(id, name, holderId, membershipType, groups)`).
 

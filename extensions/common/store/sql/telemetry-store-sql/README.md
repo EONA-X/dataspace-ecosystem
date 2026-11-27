@@ -50,6 +50,12 @@ entity edc_lease {
 
 `*` marks a `NOT NULL` column. `properties` defaults to `'{}'` and `lease_duration` to `60000`.
 
+## Behavior
+
+`save` on an existing record first breaks its lease. If another runtime holds the lease, the break fails and `save`
+returns `StoreResult.alreadyLeased(...)` without updating the row (EDC 0.18; before, it threw
+`IllegalStateException`). A caller must check the result: the update is not applied.
+
 ## Configuration
 
 | Property | Default | Description | Source file |

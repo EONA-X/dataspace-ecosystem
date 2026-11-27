@@ -47,6 +47,20 @@ final class PostgresTestDatabase {
     }
 
     /**
+     * A database in the shape the EDC version being built creates at boot: the fixture named after that
+     * version, the one {@link UpstreamSchemaFixtureTest} keeps in line with the DDL on the classpath. A test
+     * that means "the latest schema" uses this rather than naming a version, so it follows the next upgrade.
+     */
+    static PostgresTestDatabase createWithCurrentSchema() {
+        var version = System.getProperty("edcVersion");
+        if (version == null) {
+            throw new IllegalStateException("System property 'edcVersion' is not set, see the test task configuration");
+        }
+        var parts = version.split("\\.");
+        return createWith("fixtures/schema-%s.%s.sql".formatted(parts[0], parts[1]));
+    }
+
+    /**
      * A database with no tables at all, standing in for {@code edc.sql.schema.autocreate=false}: no
      * bootstrapper ever ran, flyway is the only thing that will ever create a table here.
      */

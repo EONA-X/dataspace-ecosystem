@@ -7,7 +7,7 @@ security:
 - bearerAuth: []
 - apiKeyAuth: []
 paths:
-  /v1alpha/participants/{participantContextId}/attestation-domain:
+  /v1beta/participants/{participantContextId}/attestation-domain:
     post:
       description: Adds a new domain attestation.
       operationId: createDomainAttestation
@@ -88,7 +88,7 @@ paths:
           description: Can't update the domain attestation because it was not found.
       tags:
       - Domain Attestation Admin API
-  /v1alpha/participants/{participantContextId}/attestation-domain/request:
+  /v1beta/participants/{participantContextId}/attestation-domain/request:
     post:
       description: Gets all domain attestations for a certain query.
       operationId: queryDomainAttestations
@@ -122,7 +122,7 @@ paths:
           description: "Request body was malformed, or the request could not be processed"
       tags:
       - Domain Attestation Admin API
-  /v1alpha/participants/{participantContextId}/attestation-domain/{id}:
+  /v1beta/participants/{participantContextId}/attestation-domain/{id}:
     delete:
       description: Delete domain attestation.
       operationId: deleteDomainAttestation

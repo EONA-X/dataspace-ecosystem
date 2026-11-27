@@ -131,6 +131,33 @@ public abstract class TelemetryStoreTestBase {
     }
 
     @Nested
+    class BreakLease {
+
+        @Test
+        void breakLease_whenLeasedBySelf_releasesTheLease() {
+            var record = getRecord();
+            getTelemetryStore().save(record);
+            leaseEntity(record.getId(), CONNECTOR_NAME);
+
+            var result = getTelemetryStore().breakLease(record);
+
+            assertThat(result.succeeded()).isTrue();
+            assertThat(isLeasedBy(record.getId(), CONNECTOR_NAME)).isFalse();
+            assertThat(getTelemetryStore().nextNotLeased(10)).extracting(TelemetryRecord::getId).contains(record.getId());
+        }
+
+        @Test
+        void breakLease_whenNotLeased_succeeds() {
+            var record = getRecord();
+            getTelemetryStore().save(record);
+
+            var result = getTelemetryStore().breakLease(record);
+
+            assertThat(result.succeeded()).isTrue();
+        }
+    }
+
+    @Nested
     class Update {
 
         @Test
@@ -170,8 +197,8 @@ public abstract class TelemetryStoreTestBase {
         }
 
         @Test
-        @DisplayName("Verify that updating an entity throws an exception if leased by someone else")
-        void leasedByOther_shouldThrowException() {
+        @DisplayName("Verify that updating an entity fails with ALREADY_LEASED if leased by someone else")
+        void leasedByOther_shouldFailWithAlreadyLeased() {
             var record = getRecord();
             getTelemetryStore().save(record);
 

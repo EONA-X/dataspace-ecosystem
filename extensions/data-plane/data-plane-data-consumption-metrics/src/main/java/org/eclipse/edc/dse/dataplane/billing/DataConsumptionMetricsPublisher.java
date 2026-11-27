@@ -107,7 +107,8 @@ public class DataConsumptionMetricsPublisher implements ContainerResponseFilter,
                 .timestamp(System.currentTimeMillis())
                 .build();
 
-        telemetryRecordStore.save(record);
+        telemetryRecordStore.save(record).onFailure(failure -> monitor.warning("Data consumption record %s was not stored: %s"
+                .formatted(record.getId(), failure.getFailureDetail())));
     }
 
     private void logPublication(String contractId, long responseSize, int status, String traceParent) {

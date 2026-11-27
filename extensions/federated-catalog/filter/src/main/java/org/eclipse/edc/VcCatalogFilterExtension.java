@@ -27,6 +27,7 @@ import org.eclipse.edc.web.spi.configuration.PortMappingRegistry;
 
 import java.net.http.HttpClient;
 
+import static org.eclipse.edc.protocol.dsp.spi.type.Dsp2025Constants.DSP_TRANSFORMER_CONTEXT_V_2025_1;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 import static org.eclipse.edc.spi.core.CoreConstants.DSE_VC_TYPE_SCOPE_ALIAS_SETTING;
 
@@ -85,10 +86,13 @@ public class VcCatalogFilterExtension implements ServiceExtension {
         HttpClient httpClient = HttpClient.newHttpClient();
         VcCatalogInitializer.registerNamespaces(jsonLd, CATALOG_FILTER_SCOPE);
         VcCatalogInitializer.registerTransformers(transformerRegistry);
+        // Catalog, dataset, distribution and data service transformers are only registered in the DSP 2025/1 context
+        // since EDC 0.18 (the federated catalog core used to put them in the default registry).
+        TypeTransformerRegistry dspTransformerRegistry = transformerRegistry.forContext(DSP_TRANSFORMER_CONTEXT_V_2025_1);
         portMappingRegistry.register(new PortMapping(CATALOG_QUERY, apiConfiguration.port(), apiConfiguration.path()));
         AuthorityCatalogFilterDidResolver didresolver = new AuthorityCatalogFilterDidResolver(didResolverRegistry, authorityDid);
-        FederatedCatalogService catalogService = new FederatedCatalogService(policyEngine, monitor, didresolver, transformerRegistry, jsonLd, httpClient);
-        var controller = new VcCatalogFilterController(context, monitor, catalogService, identityService, transformerRegistry, vcTypeScopeAlias);
+        FederatedCatalogService catalogService = new FederatedCatalogService(policyEngine, monitor, didresolver, dspTransformerRegistry, jsonLd, httpClient);
+        var controller = new VcCatalogFilterController(context, monitor, catalogService, identityService, dspTransformerRegistry, vcTypeScopeAlias);
         webService.registerResource(CATALOG_QUERY, controller);
         webService.registerResource(
                 CATALOG_QUERY,

@@ -2,6 +2,7 @@ package org.eclipse.dse.core.issuerservice;
 
 import org.eclipse.dse.spi.telemetry.TelemetryPolicy;
 import org.eclipse.edc.connector.controlplane.profile.DataspaceProfileContextRegistryImpl;
+import org.eclipse.edc.connector.controlplane.transfer.spi.flow.DataFlowController;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.protocol.spi.DataspaceProfileContextRegistry;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
@@ -28,4 +29,12 @@ public class TelemetryServiceDefaultExtension implements ServiceExtension {
         return new DataspaceProfileContextRegistryImpl();
     }
 
+    /**
+     * No data plane here: satisfies the {@link DataFlowController} that the control-plane extensions in this
+     * runtime require since EDC 0.16, and refuses every transfer.
+     */
+    @Provider(isDefault = true)
+    public DataFlowController dataFlowController() {
+        return new NoDataFlowController();
+    }
 }

@@ -334,7 +334,7 @@ which is what a hardcoded list gets wrong: it stays green while being silently i
 | `PostgresMigrationReplayTest` | A statement that is not idempotent. Flyway cannot catch this: it records a version once applied and never re-executes it. The test applies every script twice, outside Flyway, from both starting shapes. | CI `test:integration` |
 | `PostgresFlywayMigrationTest` | A migrated database diverging from a freshly created one, in columns, constraints or indexes; a backfill missing rows; two runtimes with different sets or booting concurrently; a copy of a migration that drifted. | CI `test:integration` |
 | `PostgresMigrationBarrierTest` | The barrier misbehaving: a runtime not released once every expected key has signaled, a race on creating `dse_migration_barrier`, no failure on timeout, no immediate return when the barrier is not needed. | CI `test:integration` |
-| `PostgresBaselineMigrationTest` | The 0.14.0 baseline diverging from the upstream fixture, on an empty and on an existing database (two of its tests are `known-limitation`, see below). | CI `test:integration` |
+| `PostgresBaselineMigrationTest` | The 0.14.0 baseline diverging from the upstream fixture, on an empty and on an existing database. | CI `test:integration` |
 | `FlywayMigrationExtensionTest`, `MigrationRegistryImplTest`, `MigrationScriptsTest` | Extension wiring (grouping per datasource, signal key), registry behavior, and discovery of migration scripts from the source tree. | unit |
 
 The schema fixtures under `src/test/resources/fixtures/` (`schema-0.14.sql`, `schema-0.15.sql`, `seed-0.14.sql`) are the real upstream DDL plus the matching DSE
@@ -349,27 +349,6 @@ the corresponding tag and is not verified against the jars.
 
 **Adding a store to the covered set** means adding its DDL resource to `DDL_RESOURCES` in
 `UpstreamSchemaFixtureTest`, its module to the test dependencies, and regenerating the fixtures.
-
-### Known limitations, tagged `known-limitation`
-
-Five tests fail for reasons structural to this design, not fixable by changing this codebase, tagged
-`@Tag("known-limitation")` and excluded from `test:integration` (`integration-tests.gradle`) so they
-cannot mask a real regression:
-
-- `PostgresBaselineMigrationTest.emptyDatabase_getsTheSame014Schema_asTheUpstreamFixture` and
-  `.existingDatabase_isUnchanged` — scoped to the 0.14.0 baseline only (see the class javadoc), but
-  `ALL_LOCATIONS` also picks up the 0.15 delta migrations landed once this branch was rebased on top
-  of the 0.15 ticket. A scoping artifact of the rebase, not a schema divergence.
-- `PostgresFlywayMigrationTest.migratedFrom014_convergesWithFreshly015Database` and both
-  `PostgresMigrationReplayTest.everyMigrationIsIdempotent_on*Database` — a checksum-frozen 0.14
-  baseline file contains `CREATE UNIQUE INDEX ... ON edc_lease (lease_id)`, which cannot be corrected
-  in place (see "Writing a migration" above). It only surfaces when `baselineOnMigrate` replays from
-  zero against the 0.14 fixture, a path `edc.sql.schema.autocreate=false` ensures never happens on a
-  real database.
-
-Run `./gradlew :extensions:common:migration:flyway-core:test --tests "org.eclipse.dse.migration.flyway.Postgres*"`
-without the `integration-tests.gradle` init script (which carries the exclusion) to check whether one
-of them has started failing for a *new* reason.
 
 ### What is still not covered
 

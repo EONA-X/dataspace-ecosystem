@@ -119,7 +119,7 @@ paths:
                 type: object
                 additionalProperties:
                   type: object
-  /v1alpha/participants/{participantContextId}/attestation-domain:
+  /v1beta/participants/{participantContextId}/attestation-domain:
     put:
       tags:
       - Domain Attestation Admin API
@@ -204,7 +204,7 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ApiErrorDetail"
-  /v1alpha/participants/{participantContextId}/attestation-domain/request:
+  /v1beta/participants/{participantContextId}/attestation-domain/request:
     post:
       tags:
       - Domain Attestation Admin API
@@ -240,7 +240,7 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ApiErrorDetail"
-  /v1alpha/participants/{participantContextId}/attestation-domain/{id}:
+  /v1beta/participants/{participantContextId}/attestation-domain/{id}:
     delete:
       tags:
       - Domain Attestation Admin API
@@ -280,7 +280,7 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ApiErrorDetail"
-  /v1alpha/participants/{participantContextId}/attestation-membership:
+  /v1beta/participants/{participantContextId}/attestation-membership:
     put:
       tags:
       - Membership Attestation Admin API
@@ -372,7 +372,7 @@ paths:
       security:
       - bearerAuth: []
       - apiKeyAuth: []
-  /v1alpha/participants/{participantContextId}/attestation-membership/request:
+  /v1beta/participants/{participantContextId}/attestation-membership/request:
     post:
       tags:
       - Membership Attestation Admin API
@@ -411,7 +411,7 @@ paths:
       security:
       - bearerAuth: []
       - apiKeyAuth: []
-  /v1alpha/participants/{participantContextId}/attestation-membership/{id}:
+  /v1beta/participants/{participantContextId}/attestation-membership/{id}:
     delete:
       tags:
       - Membership Attestation Admin API

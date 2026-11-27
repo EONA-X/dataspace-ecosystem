@@ -6,6 +6,7 @@ import org.eclipse.dse.edc.spi.telemetryagent.TelemetryRecordPublisherFactory;
 import org.eclipse.dse.edc.spi.telemetryagent.TelemetryRecordStates;
 import org.eclipse.dse.edc.spi.telemetryagent.TelemetryRecordStore;
 import org.eclipse.edc.spi.query.Criterion;
+import org.eclipse.edc.spi.response.StatusResult;
 import org.eclipse.edc.statemachine.AbstractStateEntityManager;
 import org.eclipse.edc.statemachine.Processor;
 import org.eclipse.edc.statemachine.ProcessorImpl;
@@ -14,6 +15,7 @@ import org.eclipse.edc.statemachine.StateMachineManager;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 import static java.util.function.Predicate.isEqual;
@@ -89,7 +91,7 @@ public class TelemetryAgent extends AbstractStateEntityManager<TelemetryRecord, 
     }
 
     private Processor completedRecordsProcessor() {
-        return ProcessorImpl.Builder.newInstance(() -> this.getRecordsWithType(TelemetryRecordStates.SENT))
+        return ProcessorImpl.Builder.newInstance(() -> this.getRecordsWithType(TelemetryRecordStates.SENT), entityRetryProcessConfiguration, clock, monitor)
                 .process(telemetry.contextPropagationMiddleware(this::deleteRecord))
                 .onNotProcessed(this::breakLease)
                 .build();
@@ -100,14 +102,17 @@ public class TelemetryAgent extends AbstractStateEntityManager<TelemetryRecord, 
         return store.nextNotLeased(batchSize, criteria);
     }
 
-    private Boolean deleteRecord(TelemetryRecord record) {
+    private CompletableFuture<StatusResult<Void>> deleteRecord(TelemetryRecord record) {
         store.deleteById(record.getId());
-        return Boolean.TRUE;
+        return CompletableFuture.completedFuture(StatusResult.success());
     }
 
     private void transitionToCompleted(TelemetryRecord record) {
         record.transitionToCompleted();
-        update(record);
+        // Since EDC 0.18 a store refuses the update (ALREADY_LEASED) when another runtime holds the lease: that runtime
+        // owns the record now, so nothing is retried here, but the lost transition is no longer silent.
+        update(record).onFailure(failure -> monitor.warning("Telemetry record %s was sent but not marked as completed: %s"
+                .formatted(record.getId(), failure.getFailureDetail())));
     }
 
     public static class Builder extends AbstractStateEntityManager.Builder<TelemetryRecord, TelemetryRecordStore, TelemetryAgent, Builder> {

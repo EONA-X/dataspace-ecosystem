@@ -4,10 +4,6 @@ import org.eclipse.dse.iam.core.DefaultScopeExtractor;
 import org.eclipse.dse.iam.core.RequestCatalogDiscoveryContext;
 import org.eclipse.dse.iam.policy.CatalogDiscoveryConstraintFunction;
 import org.eclipse.dse.iam.policy.CatalogDiscoveryPolicyContext;
-import org.eclipse.edc.catalog.transform.JsonObjectToCatalogTransformer;
-import org.eclipse.edc.catalog.transform.JsonObjectToDataServiceTransformer;
-import org.eclipse.edc.catalog.transform.JsonObjectToDatasetTransformer;
-import org.eclipse.edc.catalog.transform.JsonObjectToDistributionTransformer;
 import org.eclipse.edc.connector.controlplane.catalog.spi.Catalog;
 import org.eclipse.edc.connector.controlplane.catalog.spi.Dataset;
 import org.eclipse.edc.connector.controlplane.transform.odrl.to.JsonObjectToPolicyTransformer;
@@ -25,10 +21,16 @@ import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
 import org.eclipse.edc.policy.engine.validation.RuleValidator;
 import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.policy.model.Policy;
+import org.eclipse.edc.protocol.dsp.catalog.transform.to.JsonObjectToDataServiceTransformer;
+import org.eclipse.edc.protocol.dsp.catalog.transform.to.JsonObjectToDatasetTransformer;
+import org.eclipse.edc.protocol.dsp.catalog.transform.to.JsonObjectToDistributionTransformer;
+import org.eclipse.edc.protocol.dsp.catalog.transform.v2025.to.JsonObjectToCatalogTransformer;
+import org.eclipse.edc.query.CriterionOperatorRegistryImpl;
 import org.eclipse.edc.spi.core.VcTypeScopeAlias;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.transform.TypeTransformerRegistryImpl;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
@@ -75,7 +77,7 @@ public class FederatedCatalogFilterServiceTest {
     private static final String SUBJECT = "did:web:subject";
     private static ParticipantIdMapper participantIdMapper = mock(ParticipantIdMapper.class);
     private static final String CATALOG_REPLY = "/catalogReply.json";
-    private static TypeTransformerRegistry transformerRegistry = new TypeTransformerRegistryImpl();
+    private static TypeTransformerRegistry transformerRegistry = new TypeTransformerRegistryImpl(mock(Monitor.class));
     private static HttpClient httpClient = mock(HttpClient.class);
     private static HttpResponse<String> httpResponse = mock(HttpResponse.class);
     private static TypeManager typeManager = mock(TypeManager.class);
@@ -130,7 +132,7 @@ public class FederatedCatalogFilterServiceTest {
         transformerRegistry.register(new JsonObjectToDataServiceTransformer());
         transformerRegistry.register(new JsonObjectToDistributionTransformer());
         transformerRegistry.register(new JsonObjectToQuerySpecTransformer());
-        transformerRegistry.register(new JsonObjectToCriterionTransformer());
+        transformerRegistry.register(new JsonObjectToCriterionTransformer(CriterionOperatorRegistryImpl.ofDefaults()));
 
         VcCatalogInitializer.registerTransformers(transformerRegistry);
 
@@ -197,6 +199,31 @@ public class FederatedCatalogFilterServiceTest {
                 .flatMap(c -> c.getDatasets().stream())
                 .anyMatch(d -> d.getId().equals("self-view-restricted-travel-asset"));
         assertFalse(visible, "An attacker's own credentials must never trigger another participant's self-view bypass");
+    }
+
+    @Test
+    void createContext_withMembershipCredential_usesItsSubjectAsAgentIdentity() {
+        var membershipVc = createVc(MEMBERSHIP_CREDENTIAL_TYPE, Map.of("participantId", "did:web:caller"), "did:web:caller");
+        var domainVc = createVc(DOMAIN_CREDENTIAL_TYPE, Map.of("domain", "route"), "did:web:someone-else");
+        ClaimToken tokens = ClaimToken.Builder.newInstance().claim("vc", List.of(domainVc, membershipVc)).build();
+
+        var context = service.createContext(tokens);
+
+        assertEquals("did:web:caller", context.participantAgent().getIdentity());
+    }
+
+    @Test
+    void createContext_withoutMembershipCredential_fallsBackToTheAnonymousIdentity_andNeverBypassesPolicies() {
+        var domainVc = createVc(DOMAIN_CREDENTIAL_TYPE, Map.of("domain", "route"));
+        ClaimToken tokens = ClaimToken.Builder.newInstance().claim("vc", List.of(domainVc)).build();
+
+        var context = service.createContext(tokens);
+        var result = service.filterCatalog(rawCatalogs, context);
+
+        assertEquals(ServiceExtensionContext.ANONYMOUS_PARTICIPANT, context.participantAgent().getIdentity());
+        assertFalse(result.stream().flatMap(c -> c.getDatasets().stream())
+                        .anyMatch(d -> d.getId().equals("self-view-restricted-travel-asset")),
+                "Without a membership credential no catalog is a self-view");
     }
 
     @Test

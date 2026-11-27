@@ -1,6 +1,6 @@
 package org.eclipse.dse.identityhub.activation;
 
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextCreated;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
@@ -17,7 +17,7 @@ public class ParticipantActivationHealerExtension implements ServiceExtension {
     private EventRouter eventRouter;
 
     @Inject
-    private ParticipantContextService participantContextService;
+    private IdentityHubParticipantContextService participantContextService;
 
     private ParticipantActivationHealer healer;
 

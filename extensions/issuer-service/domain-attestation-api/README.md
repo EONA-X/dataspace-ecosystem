@@ -15,7 +15,7 @@ Extensions (listed in `META-INF/services/org.eclipse.edc.spi.system.ServiceExten
   `InMemoryDomainAttestationStore` with `@Provider(isDefault = true)`; the SQL module overrides it.
 
 Controller base path: `{Versions.UNSTABLE}/participants/{participantContextId}/attestation-domain`, where
-`Versions.UNSTABLE` is `/v1alpha` (`Versions.java` in IdentityHub `issuer-admin-api-configuration`)
+`Versions.UNSTABLE` is `/v1beta` (`Versions.java` in IdentityHub `issuer-admin-api-configuration`)
 (`DomainAttestationApiController`, contract in `DomainAttestationAdminApi`, body `DomainAttestationDto(id, holderId, domain)`).
 
 | Operation | Result |

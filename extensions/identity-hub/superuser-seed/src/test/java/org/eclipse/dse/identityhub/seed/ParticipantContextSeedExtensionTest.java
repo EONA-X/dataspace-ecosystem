@@ -1,10 +1,10 @@
 package org.eclipse.dse.identityhub.seed;
 
 import org.eclipse.edc.iam.did.spi.document.Service;
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipantContextResponse;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
-import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantContext;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
 import org.eclipse.edc.participantcontext.spi.config.service.ParticipantContextConfigService;
@@ -53,14 +53,14 @@ class ParticipantContextSeedExtensionTest {
 
     private final TypeManager typeManager = new JacksonTypeManager();
     private final List<Service> services = List.of(createService(), createService());
-    private final ParticipantContextService participantContextService = mock();
+    private final IdentityHubParticipantContextService participantContextService = mock();
     private final ParticipantContextConfigService configService = mock();
     private final Vault vault = mock();
     private final Monitor monitor = mock();
 
     @BeforeEach
     void setup(ServiceExtensionContext context) {
-        context.registerService(ParticipantContextService.class, participantContextService);
+        context.registerService(IdentityHubParticipantContextService.class, participantContextService);
         context.registerService(ParticipantContextConfigService.class, configService);
         context.registerService(Vault.class, vault);
         context.registerService(Monitor.class, monitor);
@@ -97,8 +97,9 @@ class ParticipantContextSeedExtensionTest {
         var apiTokenAlias = UUID.randomUUID().toString();
         when(participantContextService.getParticipantContext(PARTICIPANT_ID))
                 .thenReturn(ServiceResult.notFound("not found"))
-                .thenReturn(ServiceResult.success(ParticipantContext.Builder.newInstance()
+                .thenReturn(ServiceResult.success(IdentityHubParticipantContext.Builder.newInstance()
                         .participantContextId(PARTICIPANT_ID)
+                        .did("did:web:example:superuser")
                         .apiTokenAlias(apiTokenAlias)
                         .build()));
         var publicKeyPem = UUID.randomUUID().toString();
@@ -108,6 +109,7 @@ class ParticipantContextSeedExtensionTest {
                     assertThat(participantManifest.getServiceEndpoints()).usingRecursiveComparison().ignoringCollectionOrder().isEqualTo(services);
                     assertThat(participantManifest.getKeys()).singleElement()
                             .extracting(KeyDescriptor::getPublicKeyPem).isEqualTo(publicKeyPem);
+                    assertThat(participantManifest.getScopes()).containsExactly("identity-api:admin");
                 }))
         ).thenReturn(ServiceResult.success(new CreateParticipantContextResponse("some-key", null, null)));
 

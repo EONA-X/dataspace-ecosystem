@@ -2,9 +2,13 @@ package org.eclipse.dse.migration.flyway;
 
 import org.eclipse.edc.junit.annotations.ComponentTest;
 import org.eclipse.edc.spi.monitor.Monitor;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -22,9 +27,9 @@ import static org.mockito.Mockito.mock;
  * {@code SqlSchemaBootstrapper} used to produce, and must be a safe no-op on a database that already
  * has it.
  * <p>
- * This is deliberately scoped to the 0.14.0 baseline only: the EDC 0.15.0 delta migrations land on a
- * separate ticket/branch (rebased on top of this one), and {@link PostgresFlywayMigrationTest} is
- * where their convergence to the 0.15 shape gets checked once they exist.
+ * This is deliberately scoped to the 0.14.0 baseline only ({@link MigrationScripts#baseline()}): the later
+ * migrations are checked against their own fixtures in {@link PostgresFlywayMigrationTest} and the
+ * {@code PostgresEdc0*MigrationTest} classes.
  */
 @ComponentTest
 class PostgresBaselineMigrationTest {
@@ -40,51 +45,68 @@ class PostgresBaselineMigrationTest {
     private static final int DATA_PLANE_MIGRATIONS = MigrationScripts.in("shared", "data-plane").size();
     private static final int SHARED_MIGRATIONS = MigrationScripts.in("shared").size();
 
+    /**
+     * DSE's own tables, which the baseline creates but the upstream fixture does not hold.
+     */
+    private static final Set<String> DSE_TABLES = Set.of("domain_attestation", "membership_attestation", "edc_agreement_retirement");
+
+    @TempDir
+    private Path baselineDirectory;
+
     private final Monitor monitor = mock();
 
     /**
      * The baseline must produce the same schema on an empty database as the upstream DDL the fixture
      * captures -- proving flyway alone reproduces what the bootstrapper used to create.
-     * <p>
-     * Known limitation, not a regression: {@code ALL_LOCATIONS} also picks up the 0.15 delta
-     * migrations landed by the rebase on top of this ticket, while {@code fixtures/schema-0.14.sql}
-     * stays 0.14-only by design (see the class javadoc). Structural scoping artifact of running this
-     * 0.14-scoped test on a branch that has since gained 0.15 migrations; see
-     * {@code flyway-core/README.md#tests}.
      */
-    @Tag("known-limitation")
     @Test
     void emptyDatabase_getsTheSame014Schema_asTheUpstreamFixture() {
         var migrated = PostgresTestDatabase.createEmpty();
         var reference = PostgresTestDatabase.createWith("fixtures/schema-0.14.sql");
 
-        migrate(migrated);
+        migrate(migrated, baselineLocation());
 
-        assertThat(migrated.columns()).containsExactlyElementsOf(reference.columns());
-        assertThat(migrated.constraints()).containsExactlyElementsOf(reference.constraints());
-        assertThat(migrated.indexes()).containsExactlyElementsOf(reference.indexes());
+        // The fixture holds the upstream tables only: the baseline also creates three DSE tables.
+        assertThat(migrated.columns()).containsAll(reference.columns());
+        assertThat(migrated.constraints()).containsAll(reference.constraints());
+        assertThat(migrated.indexes()).containsAll(reference.indexes());
+        assertThat(tablesAddedTo(reference, migrated)).containsExactlyInAnyOrderElementsOf(DSE_TABLES);
     }
 
     /**
      * A production database autocreated under the old {@code autocreate=true} regime already has this
      * schema. The baseline must be a no-op on it, not fail on tables it did not expect.
-     * <p>
-     * Known limitation, not a regression: same {@code ALL_LOCATIONS} scoping artifact as
-     * {@link #emptyDatabase_getsTheSame014Schema_asTheUpstreamFixture()}; see
-     * {@code flyway-core/README.md#tests}.
      */
-    @Tag("known-limitation")
     @Test
     void existingDatabase_isUnchanged() {
         var database = PostgresTestDatabase.createWith("fixtures/schema-0.14.sql");
         var columnsBefore = database.columns();
         var constraintsBefore = database.constraints();
 
-        var applied = migrate(database);
+        var applied = migrate(database, baselineLocation());
 
-        assertThat(applied).isEqualTo(TOTAL_MIGRATIONS);
-        assertThat(database.columns()).containsExactlyElementsOf(columnsBefore);
-        assertThat(database.constraints()).containsExactlyElementsOf(constraintsBefore);
+        assertThat(applied).isEqualTo(MigrationScripts.baseline().size());
+        assertThat(database.columns()).containsAll(columnsBefore);
+        assertThat(database.constraints()).containsAll(constraintsBefore);
+        assertThat(columnsAdded(columnsBefore, database)).allMatch(column -> DSE_TABLES.contains(tableOf(column)));
+    }
+
+    /**
+     * A fresh install with {@code edc.sql.schema.autocreate=true}: the runtime creates the latest schema first,
+     * then Flyway replays every migration from the 0.14 baseline on top of it.
+     */
+    @Test
+    void databaseAutocreatedWithTheLatestSchema_migrates_andKeepsThatSchema() {
+        var autocreated = PostgresTestDatabase.createWithCurrentSchema();
+        var reference = PostgresTestDatabase.createWithCurrentSchema();
+
+        migrate(autocreated);
+
+        // The fixture holds the upstream tables only: DSE adds a few of its own, hence containsAll.
+        assertThat(autocreated.columns()).containsAll(reference.columns());
+        assertThat(autocreated.constraints()).containsAll(reference.constraints());
+        assertThat(autocreated.indexes()).containsAll(reference.indexes());
+        assertThat(autocreated.columnNames()).doesNotContain("edc_transfer_process.resource_manifest");
     }
 
     @Test
@@ -161,6 +183,34 @@ class PostgresBaselineMigrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    /**
+     * Flyway locations are directories of scripts, and the baseline shares its directories with the later
+     * migrations: copy it apart so that only the baseline is applied.
+     */
+    private List<String> baselineLocation() {
+        try {
+            for (var script : MigrationScripts.baseline()) {
+                Files.copy(script, baselineDirectory.resolve(script.getFileName()));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return List.of(MigrationScripts.location(baselineDirectory));
+    }
+
+    private static Set<String> tablesAddedTo(PostgresTestDatabase reference, PostgresTestDatabase migrated) {
+        return columnsAdded(reference.columns(), migrated).stream().map(PostgresBaselineMigrationTest::tableOf)
+                .collect(Collectors.toSet());
+    }
+
+    private static List<String> columnsAdded(List<String> before, PostgresTestDatabase database) {
+        return database.columns().stream().filter(column -> !before.contains(column)).toList();
+    }
+
+    private static String tableOf(String column) {
+        return column.substring(0, column.indexOf('.'));
     }
 
     private int migrate(PostgresTestDatabase database) {

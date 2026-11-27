@@ -7,6 +7,7 @@ import org.eclipse.edc.connector.controlplane.transform.odrl.to.JsonObjectToCons
 import org.eclipse.edc.connector.controlplane.transform.odrl.to.JsonObjectToOperatorTransformer;
 import org.eclipse.edc.policy.model.AtomicConstraint;
 import org.eclipse.edc.policy.model.LiteralExpression;
+import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.transform.TransformerContextImpl;
 import org.eclipse.edc.transform.TypeTransformerRegistryImpl;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import java.io.StringReader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 class IriRightOperandNormalizerTest {
 
@@ -81,7 +83,7 @@ class IriRightOperandNormalizerTest {
                         .add("@type", IriRightOperandNormalizer.XSD_ANY_URI)
                         .build());
 
-        var registry = new TypeTransformerRegistryImpl();
+        var registry = new TypeTransformerRegistryImpl(mock(Monitor.class));
         registry.register(new JsonObjectToConstraintTransformer());
         registry.register(new JsonObjectToOperatorTransformer());
         var transformed = (AtomicConstraint) new TransformerContextImpl(registry).transform(constraint, org.eclipse.edc.policy.model.Constraint.class);

@@ -238,7 +238,7 @@ class StablePolicyNamespaceTest {
     }
 
     private static PolicyContext context(String scope) {
-        var agent = new ParticipantAgent(agentClaims(), emptyMap());
+        var agent = new ParticipantAgent("did:web:test-participant", agentClaims(), emptyMap());
         return switch (scope) {
             case CATALOG_SCOPE -> new CatalogPolicyContext(agent);
             case NEGOTIATION_SCOPE -> new ContractNegotiationPolicyContext(agent);

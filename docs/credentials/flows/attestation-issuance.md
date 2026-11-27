@@ -28,7 +28,7 @@ sequenceDiagram
 ## 1. Attestation API
 
 Both controllers are registered on the `ISSUERADMIN` web context and use `Versions.UNSTABLE` from
-`org.eclipse.edc.identityhub.api` (value `/v1alpha`, IdentityHub `issuer-admin-api-configuration`).
+`org.eclipse.edc.identityhub.api` (value `/v1beta`, IdentityHub `issuer-admin-api-configuration`).
 
 | Credential | Base path | Controller |
 |------------|-----------|------------|
@@ -118,5 +118,5 @@ The system tests do not map `groups`, so the `MembershipCredential`s they issue 
 credential definition gets the mapping `{"input": "groups", "output": "credentialSubject.groups", "required": false}`:
 see "Data Migration for Pre-Existing Deployments" in the policies README for the `PUT` that adds it.
 
-Both definitions are created through the issuer admin API under `/v1alpha/participants/{base64 DID}/attestations`
-and `/v1alpha/participants/{base64 DID}/credentialdefinitions` (same file).
+Both definitions are created through the issuer admin API under `/v1beta/participants/{base64 DID}/attestations`
+and `/v1beta/participants/{base64 DID}/credentialdefinitions` (same file).

@@ -1,9 +1,9 @@
 package org.eclipse.dse.identityhub.activation;
 
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextCreated;
-import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantContext;
-import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantContextState;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.participantcontext.spi.types.ParticipantContextState;
 import org.eclipse.edc.spi.event.Event;
 import org.eclipse.edc.spi.event.EventEnvelope;
 import org.eclipse.edc.spi.event.EventSubscriber;
@@ -29,16 +29,16 @@ class ParticipantActivationHealer implements EventSubscriber {
     private static final List<Integer> RETRY_DELAYS_SECONDS = List.of(3, 8, 20, 45);
 
     private final Monitor monitor;
-    private final ParticipantContextService participantContextService;
+    private final IdentityHubParticipantContextService participantContextService;
     private final ScheduledExecutorService executor;
     private final List<Integer> retryDelaysSeconds;
 
-    ParticipantActivationHealer(Monitor monitor, ParticipantContextService participantContextService) {
+    ParticipantActivationHealer(Monitor monitor, IdentityHubParticipantContextService participantContextService) {
         this(monitor, participantContextService, Executors.newSingleThreadScheduledExecutor(), RETRY_DELAYS_SECONDS);
     }
 
     // Visible for tests: lets a test inject a short retry schedule instead of waiting on the real one (up to 76s).
-    ParticipantActivationHealer(Monitor monitor, ParticipantContextService participantContextService,
+    ParticipantActivationHealer(Monitor monitor, IdentityHubParticipantContextService participantContextService,
                                  ScheduledExecutorService executor, List<Integer> retryDelaysSeconds) {
         this.monitor = monitor;
         this.participantContextService = participantContextService;
@@ -85,7 +85,7 @@ class ParticipantActivationHealer implements EventSubscriber {
 
         monitor.warning("[ParticipantActivationHealer] Participant '%s' still 'CREATED' after creation, forcing activation again (attempt %d)."
                 .formatted(participantContextId, attempt));
-        participantContextService.updateParticipant(participantContextId, ParticipantContext::activate)
+        participantContextService.updateParticipant(participantContextId, IdentityHubParticipantContext::activate)
                 .onFailure(f -> monitor.warning("[ParticipantActivationHealer] Re-activation of '%s' failed: %s".formatted(participantContextId, f.getFailureDetail())));
 
         scheduleCheck(participantContextId, attempt + 1);

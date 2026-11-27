@@ -8,7 +8,9 @@ ARGOCD_PROJECT="dev-dse-eonax"
 ARGOCD_APP=""
 HELM_VALUES_PATH="values/dataspace/participants"
 MANDATORY_INCLUDE=""
-MANDATORY_EXCLUDE="kafka-bundle"
+# TODO eona-x/backlog#1294: federated-catalog stays on the 0.16 line (its query API moved in 0.17), remove the
+# federated-catalog-values entry once it is adapted (federated-catalog-filter-values.yaml does not match it, the filter is deployed).
+MANDATORY_EXCLUDE="kafka-bundle|federated-catalog-values\.yaml"
 INCLUDE_REGEX=""
 EXCLUDE_REGEX=""
 SKIP_ARGOCD_SYNC=""

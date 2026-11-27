@@ -49,7 +49,7 @@ Operations on each: `POST` (create, `201` with the id of the request body), `PUT
   stored one (see [domain-attestation-api](domain-attestation-api/README.md)).
 - Membership create and update both set `membershipStartDate` to `Instant.now()` and default `groups` to an empty list.
 - `participantContextId` is accepted in the path but not used by either controller.
-- `Versions.UNSTABLE` is `/v1alpha` (`Versions.java` in IdentityHub `issuer-admin-api-configuration`).
+- `Versions.UNSTABLE` is `/v1beta` (`Versions.java` in IdentityHub `issuer-admin-api-configuration`).
 
 ### Storage
 

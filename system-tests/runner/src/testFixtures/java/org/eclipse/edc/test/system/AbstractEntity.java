@@ -15,7 +15,6 @@ import org.eclipse.edc.identityhub.api.verifiablecredentials.v1.unstable.model.C
 import org.eclipse.edc.identityhub.api.verifiablecredentials.v1.unstable.model.CredentialRequestDto;
 import org.hamcrest.core.AnyOf;
 
-import java.util.Base64;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
@@ -70,7 +69,7 @@ abstract class AbstractEntity {
                 .body(dto)
                 .contentType(JSON)
                 .when()
-                .post("/v1alpha/participants/%s/credentials/request".formatted(toBase64(did())))
+                .post("/v1beta/participants/%s/credentials/request".formatted(did()))
                 .then()
                 .statusCode(isStatus2xx());
     }
@@ -88,7 +87,7 @@ abstract class AbstractEntity {
                 .when()
                 .contentType(JSON)
                 .queryParam("type", type)
-                .get("/v1alpha/participants/%s/credentials".formatted(toBase64(did())))
+                .get("/v1beta/participants/%s/credentials".formatted(did()))
                 .then()
                 .statusCode(isStatus2xx()).extract().body().asString();
         return mapper.readValue(credentials, JsonArray.class).stream()
@@ -126,10 +125,6 @@ abstract class AbstractEntity {
                 }
             }
         }
-    }
-
-    protected String toBase64(String s) {
-        return Base64.getUrlEncoder().encodeToString(s.getBytes());
     }
 
     protected AnyOf<Integer> isStatus2xx() {

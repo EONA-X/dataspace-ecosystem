@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     runtimeOnly(project(":core:telemetry-agent-core"))
+    runtimeOnly(project(":extensions:common:noop-discovery-service"))
     runtimeOnly(project(":extensions:common:vc-revocation-patch"))
     runtimeOnly(project(":extensions:telemetry-agent:kafka-telemetry-record-publisher"))
     runtimeOnly(project(":extensions:common:policies"))
@@ -18,6 +19,8 @@ dependencies {
     runtimeOnly(libs.bundles.connector)
     runtimeOnly(libs.bundles.identity)
     runtimeOnly(libs.edc.identitytrust.core)
+    // EDC 0.16 no longer gets the RevocationServiceRegistry from IdentityHub.
+    runtimeOnly(libs.edc.iam.verifiablecredentials)
     runtimeOnly(libs.edc.oauth2.oauth2client)
 }
 

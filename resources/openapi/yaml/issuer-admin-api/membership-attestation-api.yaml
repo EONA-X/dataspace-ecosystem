@@ -7,7 +7,7 @@ security:
 - bearerAuth: []
 - apiKeyAuth: []
 paths:
-  /v1alpha/participants/{participantContextId}/attestation-membership:
+  /v1beta/participants/{participantContextId}/attestation-membership:
     post:
       description: Adds a new membership attestation.
       operationId: createMembershipAttestation
@@ -95,7 +95,7 @@ paths:
       - apiKeyAuth: []
       tags:
       - Membership Attestation Admin API
-  /v1alpha/participants/{participantContextId}/attestation-membership/request:
+  /v1beta/participants/{participantContextId}/attestation-membership/request:
     post:
       description: Gets all membership attestations for a certain query.
       operationId: queryMembershipAttestations
@@ -132,7 +132,7 @@ paths:
       - apiKeyAuth: []
       tags:
       - Membership Attestation Admin API
-  /v1alpha/participants/{participantContextId}/attestation-membership/{id}:
+  /v1beta/participants/{participantContextId}/attestation-membership/{id}:
     delete:
       description: Delete membership attestation.
       operationId: deleteMembershipAttestation

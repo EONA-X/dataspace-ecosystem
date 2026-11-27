@@ -13,6 +13,7 @@ include(":extensions:agreements:retirement-evaluation-api")
 include(":extensions:agreements:retirement-evaluation-spi")
 include(":extensions:agreements:retirement-evaluation-store-sql")
 
+include(":extensions:common:noop-discovery-service")
 include(":extensions:common:vc-revocation-patch")
 include(":extensions:common:policies")
 include(":extensions:common:odrl-policy-did-validation")

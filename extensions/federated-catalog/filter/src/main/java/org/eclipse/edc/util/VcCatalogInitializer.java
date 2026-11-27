@@ -14,8 +14,8 @@ import static org.eclipse.edc.jsonld.spi.Namespaces.DCAT_PREFIX;
 import static org.eclipse.edc.jsonld.spi.Namespaces.DCAT_SCHEMA;
 import static org.eclipse.edc.jsonld.spi.Namespaces.DCT_PREFIX;
 import static org.eclipse.edc.jsonld.spi.Namespaces.DCT_SCHEMA;
+import static org.eclipse.edc.jsonld.spi.Namespaces.DSPACE_2025_1_IRI;
 import static org.eclipse.edc.jsonld.spi.Namespaces.DSPACE_PREFIX;
-import static org.eclipse.edc.jsonld.spi.Namespaces.DSPACE_SCHEMA;
 import static org.eclipse.edc.policy.model.OdrlNamespace.ODRL_PREFIX;
 import static org.eclipse.edc.policy.model.OdrlNamespace.ODRL_SCHEMA;
 import static org.eclipse.edc.spi.constants.CoreConstants.EDC_NAMESPACE;
@@ -29,7 +29,7 @@ public interface VcCatalogInitializer {
         jsonLd.registerNamespace(ODRL_PREFIX, ODRL_SCHEMA, scope);
         jsonLd.registerNamespace(DCAT_PREFIX, DCAT_SCHEMA, scope);
         jsonLd.registerNamespace(DCT_PREFIX, DCT_SCHEMA, scope);
-        jsonLd.registerNamespace(DSPACE_PREFIX, DSPACE_SCHEMA, scope);
+        jsonLd.registerNamespace(DSPACE_PREFIX, DSPACE_2025_1_IRI, scope);
     }
 
     static void registerTransformers(TypeTransformerRegistry transformerRegistry) {

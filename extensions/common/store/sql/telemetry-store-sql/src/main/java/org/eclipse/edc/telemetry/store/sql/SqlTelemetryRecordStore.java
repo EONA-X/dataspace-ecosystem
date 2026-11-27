@@ -76,11 +76,22 @@ public class SqlTelemetryRecordStore extends AbstractSqlStore implements Telemet
                 } else {
                     var breakLeaseResult = leaseContext.withConnection(connection).breakLease(id);
                     if (breakLeaseResult.failed()) {
-                        throw new IllegalStateException(breakLeaseResult.getFailureDetail());
+                        return StoreResult.alreadyLeased(breakLeaseResult.getFailureDetail());
                     }
                     update(connection, record);
                 }
                 return StoreResult.success();
+            } catch (SQLException e) {
+                throw new EdcPersistenceException(e);
+            }
+        });
+    }
+
+    @Override
+    public StoreResult<Void> breakLease(TelemetryRecord record) {
+        return transactionContext.execute(() -> {
+            try (var connection = getConnection()) {
+                return leaseContext.withConnection(connection).breakLease(record.getId());
             } catch (SQLException e) {
                 throw new EdcPersistenceException(e);
             }

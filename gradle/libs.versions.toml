@@ -2,24 +2,25 @@
 format.version = "1.1"
 
 [versions]
-edc = "0.15.0"
-edc-build = "1.1.0"
+edc = "0.18.1"
+edc-build = "1.1.2"
 
 assertj = "3.27.3"
 awaitility = "4.2.0"
-nimbus = "9.45"
+nimbus = "10.7"
 jackarta-json = "2.0.1"
-jackson = "2.18.2"
+jackson = "2.21.0"
+jackson-annotations = "2.21"
 rsApi = "4.0.0"
 annotationApi = "2.1.1"
 servletApi = "5.0.2"
 restAssured = "5.5.0"
 httpMockServer = "5.15.0"
-jersey = "3.1.10"
+jersey = "4.0.2"
 jupiter = "5.11.4"
 kafka = "3.7.0"
 testcontainers = "1.21.4"
-postgres = "42.7.3"
+postgres = "42.7.9"
 flyway = "11.8.2"
 swagger = "2.2.27"
 micrometer = "1.14.2"
@@ -31,6 +32,8 @@ slf4j = "2.0.17"
 
 [libraries]
 edc-spi-core = { module = "org.eclipse.edc:core-spi", version.ref = "edc" }
+edc-spi-protocol = { module = "org.eclipse.edc:protocol-spi", version.ref = "edc" }
+edc-transfer-data-plane-signaling = { module = "org.eclipse.edc:transfer-data-plane-signaling", version.ref = "edc" }
 edc-spi-web = { module = "org.eclipse.edc:web-spi", version.ref = "edc" }
 edc-spi-http = { module = "org.eclipse.edc:http-spi", version.ref = "edc" }
 edc-spi-policy-engine = { module = "org.eclipse.edc:policy-engine-spi", version.ref = "edc" }
@@ -56,7 +59,6 @@ edc-spi-identitytrust = { module = "org.eclipse.edc:decentralized-claims-spi", v
 edc-spi-validator = { module = "org.eclipse.edc:validator-spi", version.ref = "edc" }
 edc-spi-jsonld = { module = "org.eclipse.edc:json-ld-spi", version.ref = "edc" }
 edc-spi-jwt = { module = "org.eclipse.edc:jwt-spi", version.ref = "edc" }
-edc-spi-jwt-signer = { module = "org.eclipse.edc:jwt-signer-spi", version.ref = "edc" }
 edc-spi-vc = { module = "org.eclipse.edc:verifiable-credential-spi", version.ref = "edc" }
 edc-spi-edrstore = { module = "org.eclipse.edc:edr-store-spi", version.ref = "edc" }
 edc-spi-dsp-http = { module = "org.eclipse.edc:dsp-http-spi", version.ref = "edc" }
@@ -79,7 +81,6 @@ edc-core-sql = { module = "org.eclipse.edc:sql-core", version.ref = "edc" }
 edc-transaction-local = { module = "org.eclipse.edc:transaction-local", version.ref = "edc" }
 edc-observability-api = { module = "org.eclipse.edc:api-observability", version.ref = "edc" }
 edc-configuration-filesystem = { module = "org.eclipse.edc:configuration-filesystem", version.ref = "edc" }
-edc-jdklogger = { module = "org.eclipse.edc:monitor-jdk-logger", version.ref = "edc" }
 edc-sql-contract-negotiation = { module = "org.eclipse.edc:contract-negotiation-store-sql", version.ref = "edc" }
 edc-lib-util = { module = "org.eclipse.edc:util-lib", version.ref = "edc" }
 edc-lib-query = { module = "org.eclipse.edc:query-lib", version.ref = "edc" }
@@ -131,7 +132,6 @@ edc-identity-did-web = { module = "org.eclipse.edc:identity-did-web", version.re
 edc-oauth2-oauth2client = {module = "org.eclipse.edc:oauth2-client", version.ref = "edc" }
 edc-sql-jti-store = { module = "org.eclipse.edc:jti-validation-store-sql", version.ref = "edc" }
 edc-dsp = { module = "org.eclipse.edc:dsp", version.ref = "edc" }
-edc-dsp08-apiconfiguration = { module = "org.eclipse.edc:dsp-http-api-configuration-08", version.ref = "edc" }
 
 # Control Plane
 edc-controlplane-api-secrets = { module = "org.eclipse.edc:secrets-api", version.ref = "edc" }
@@ -147,6 +147,7 @@ edc-dataplane-sql-bom = { module = "org.eclipse.edc:dataplane-feature-sql-bom", 
 edc-identityhub-spi-participantcontext = { module = "org.eclipse.edc:participant-context-spi", version.ref = "edc" }
 edc-identityhub-spi-core = { module = "org.eclipse.edc:identity-hub-spi", version.ref = "edc" }
 edc-identityhub-spi-did = { module = "org.eclipse.edc:did-spi", version.ref = "edc" }
+edc-iam-verifiablecredentials = { module = "org.eclipse.edc:verifiable-credentials", version.ref = "edc" }
 edc-identityhub-api-verifiablecredentials = { module = "org.eclipse.edc:verifiable-credentials-api", version.ref = "edc" }
 edc-identityhub-bom = { module = "org.eclipse.edc:identityhub-bom", version.ref = "edc" }
 edc-identityhub-sql-bom = { module = "org.eclipse.edc:identityhub-feature-sql-bom", version.ref = "edc" }
@@ -161,7 +162,10 @@ edc-issuerservice-holder-store-sql = { module = "org.eclipse.edc:issuerservice-h
 edc-ih-credentials-store = { module = "org.eclipse.edc:identity-hub-credentials-store-sql", version.ref = "edc" }
 edc-ih-did-store = { module = "org.eclipse.edc:identity-hub-did-store-sql", version.ref = "edc" }
 edc-ih-keypair-store = { module = "org.eclipse.edc:identity-hub-keypair-store-sql", version.ref = "edc" }
-edc-ih-participantcontext-store = { module = "org.eclipse.edc:identity-hub-participantcontext-store-sql", version.ref = "edc" }
+edc-ih-participantcontext-store = { module = "org.eclipse.edc:participantcontext-store-sql", version.ref = "edc" }
+edc-ih-participantcontext-config-store = { module = "org.eclipse.edc:participantcontext-config-store-sql", version.ref = "edc" }
+edc-cp-federated-catalog-cache-store = { module = "org.eclipse.edc:federated-catalog-cache-sql", version.ref = "edc" }
+edc-cp-target-node-directory-store = { module = "org.eclipse.edc:target-node-directory-sql", version.ref = "edc" }
 edc-ih-holder-credential-request-store = { module = "org.eclipse.edc:holder-credential-request-store-sql", version.ref = "edc" }
 edc-ih-holder-credential-offer-store = { module = "org.eclipse.edc:holder-credential-offer-store-sql", version.ref = "edc" }
 edc-ih-sts-client-store = { module = "org.eclipse.edc:sts-client-store-sql", version.ref = "edc" }
@@ -177,8 +181,8 @@ edc-issuerservice-api-admin-config = { module = "org.eclipse.edc:issuer-admin-ap
 edc-federatedcatalog-spi-core = { module = "org.eclipse.edc:federated-catalog-spi", version.ref = "edc" }
 edc-federatedcatalog-bom = { module = "org.eclipse.edc:federatedcatalog-dcp-bom", version.ref = "edc" }
 edc-protocol-dsp-catalog = { module = "org.eclipse.edc:dsp-catalog-transform-lib", version.ref = "edc" }
+edc-protocol-dsp-catalog-transform-v2025 = { module = "org.eclipse.edc:dsp-catalog-transform-2025", version.ref = "edc" }
 edc-lib-jerseyproviders = { module = "org.eclipse.edc:jersey-providers-lib", version.ref = "edc" }
-edc-federated-catalog-core = { module = "org.eclipse.edc:federated-catalog-core-2025", version.ref = "edc" }
 # Other dependencies
 micrometer = { module = "io.micrometer:micrometer-core", version.ref = "micrometer" }
 assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
@@ -227,7 +231,7 @@ jersey-jsonp = { module = "org.glassfish.jersey.media:jersey-media-json-processi
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
 jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
 jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
-jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jackson" }
+jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jackson-annotations" }
 mina-sshd-core = { module = "org.apache.sshd:sshd-core", version.ref = "mina-sshd" }
 mina-sshd-sftp = { module = "org.apache.sshd:sshd-sftp", version.ref = "mina-sshd" }
 
@@ -235,7 +239,7 @@ mina-sshd-sftp = { module = "org.apache.sshd:sshd-sftp", version.ref = "mina-ssh
 netty-codec-http2 = { module = "io.netty:netty-codec-http2", version.ref = "netty" }
 
 [bundles]
-connector = ["edc-core-boot", "edc-core-connector", "edc-observability-api", "edc-jdklogger",
+connector = ["edc-core-boot", "edc-core-connector", "edc-observability-api",
     "edc-configuration-filesystem", "edc-core-micrometer", "edc-transaction-local", "edc-http", "edc-core-token", "edc-core-runtime"]
 coresql = ["edc-core-sql", "edc-sql-lease", "edc-ext-sql-pool-apache-commons", "postgres"]
 identity = ["edc-identity-did-core", "edc-identity-did-web"]

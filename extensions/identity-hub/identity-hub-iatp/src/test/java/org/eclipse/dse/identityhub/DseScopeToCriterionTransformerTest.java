@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -35,10 +36,10 @@ class DseScopeToCriterionTransformerTest {
     void transform_acceptsEveryKnownVcTypeScopeAlias(VcTypeScopeAlias alias) {
         var scope = join(SCOPE_SEPARATOR, alias.value(), CREDENTIAL_TYPE, "read");
 
-        var result = transformer.transform(scope);
+        var result = transformer.transformScope(scope);
 
         assertThat(result.succeeded()).isTrue();
-        assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, CREDENTIAL_TYPE));
+        assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(List.of(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, CREDENTIAL_TYPE)));
     }
 
     @ParameterizedTest
@@ -46,10 +47,10 @@ class DseScopeToCriterionTransformerTest {
     void transform_acceptsKnownAliasRegardlessOfCase(VcTypeScopeAlias alias) {
         var scope = join(SCOPE_SEPARATOR, alias.value().toUpperCase(), CREDENTIAL_TYPE, "read");
 
-        var result = transformer.transform(scope);
+        var result = transformer.transformScope(scope);
 
         assertThat(result.succeeded()).isTrue();
-        assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, CREDENTIAL_TYPE));
+        assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(List.of(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, CREDENTIAL_TYPE)));
     }
 
     static Stream<Arguments> everyAliasWithEveryOperation() {
@@ -62,10 +63,10 @@ class DseScopeToCriterionTransformerTest {
     void transform_acceptsEverySupportedOperationOnEveryAlias(VcTypeScopeAlias alias, String operation) {
         var scope = join(SCOPE_SEPARATOR, alias.value(), CREDENTIAL_TYPE, operation);
 
-        var result = transformer.transform(scope);
+        var result = transformer.transformScope(scope);
 
         assertThat(result.succeeded()).isTrue();
-        assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, CREDENTIAL_TYPE));
+        assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(List.of(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, CREDENTIAL_TYPE)));
     }
 
     /**
@@ -79,10 +80,10 @@ class DseScopeToCriterionTransformerTest {
         var scopes = readAllCredentialsScopes(alias);
 
         assertThat(scopes).isNotEmpty().allSatisfy(scope -> {
-            var result = transformer.transform(scope);
+            var result = transformer.transformScope(scope);
 
             assertThat(result.succeeded()).isTrue();
-            assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, "VerifiableCredential"));
+            assertThat(result.getContent()).usingRecursiveComparison().isEqualTo(List.of(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, "VerifiableCredential")));
         });
     }
 
@@ -91,7 +92,7 @@ class DseScopeToCriterionTransformerTest {
     void transform_rejectsUnsupportedAlias(String unknownAlias) {
         var scope = join(SCOPE_SEPARATOR, unknownAlias, CREDENTIAL_TYPE, "read");
 
-        var result = transformer.transform(scope);
+        var result = transformer.transformScope(scope);
 
         assertThat(result.failed()).isTrue();
         assertThat(result.getFailureDetail())
@@ -103,7 +104,7 @@ class DseScopeToCriterionTransformerTest {
 
     @Test
     void transform_nullScope_fails() {
-        var result = transformer.transform(null);
+        var result = transformer.transformScope(null);
 
         assertThat(result.failed()).isTrue();
     }
@@ -111,7 +112,7 @@ class DseScopeToCriterionTransformerTest {
     @ParameterizedTest
     @ValueSource(strings = {"org.eclipse.dse.vc.type:VerifiableCredential", "org.eclipse.dse.vc.type:VerifiableCredential:read:extra", ""})
     void transform_wrongTokenCount_fails(String malformedScope) {
-        var result = transformer.transform(malformedScope);
+        var result = transformer.transformScope(malformedScope);
 
         assertThat(result.failed()).isTrue();
         assertThat(result.getFailureDetail()).isEqualTo("Scope string cannot be converted: Scope string has invalid format.");
@@ -121,7 +122,7 @@ class DseScopeToCriterionTransformerTest {
     void transform_unsupportedOperation_fails() {
         var scope = join(SCOPE_SEPARATOR, VcTypeScopeAlias.DSE.value(), CREDENTIAL_TYPE, "write");
 
-        var result = transformer.transform(scope);
+        var result = transformer.transformScope(scope);
 
         assertThat(result.failed()).isTrue();
         assertThat(result.getFailureDetail()).isEqualTo("Scope string cannot be converted: Invalid scope operation: write");

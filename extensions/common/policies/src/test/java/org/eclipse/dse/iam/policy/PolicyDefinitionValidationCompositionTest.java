@@ -8,9 +8,11 @@ import org.eclipse.edc.connector.controlplane.policy.spi.PolicyDefinition;
 import org.eclipse.edc.connector.controlplane.services.spi.policydefinition.PolicyDefinitionService;
 import org.eclipse.edc.jsonld.TitaniumJsonLd;
 import org.eclipse.edc.participantcontext.single.spi.SingleParticipantContextSupplier;
+import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.runtime.core.validator.JsonObjectValidatorRegistryImpl;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
 import org.eclipse.edc.validator.spi.ValidationResult;
@@ -108,7 +110,10 @@ class PolicyDefinitionValidationCompositionTest {
         var service = mock(PolicyDefinitionService.class);
         var transformers = mock(TypeTransformerRegistry.class);
         when(transformers.transform(any(), org.mockito.ArgumentMatchers.eq(PolicyDefinition.class))).thenReturn(Result.failure("stop here"));
-        var controller = new PolicyDefinitionApiV3Controller(mock(Monitor.class), transformers, service, registry, mock(SingleParticipantContextSupplier.class));
+        // Since EDC 0.16 the update path resolves the participant context before transforming the input.
+        var participantContextSupplier = mock(SingleParticipantContextSupplier.class);
+        when(participantContextSupplier.get()).thenReturn(ServiceResult.success(mock(ParticipantContext.class)));
+        var controller = new PolicyDefinitionApiV3Controller(mock(Monitor.class), transformers, service, registry, participantContextSupplier);
 
         assertThatThrownBy(() -> controller.updatePolicyDefinitionV3("d", expand(definition("odrl:Set", VALID_RULES))))
                 .isInstanceOf(InvalidRequestException.class);

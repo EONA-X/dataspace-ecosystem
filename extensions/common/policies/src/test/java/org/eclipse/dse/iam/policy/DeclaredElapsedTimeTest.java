@@ -342,7 +342,7 @@ class DeclaredElapsedTimeTest {
         var placement = new DeclaredTermsPlacementValidator().validate(definition);
         assertThat(placement.succeeded()).as(placement.succeeded() ? "ok" : placement.getFailure().getViolations().toString()).isTrue();
 
-        var registry = new TypeTransformerRegistryImpl();
+        var registry = new TypeTransformerRegistryImpl(mock(Monitor.class));
         OdrlTransformersFactory.jsonObjectToOdrlTransformers(mock(ParticipantIdMapper.class)).forEach(registry::register);
         var policyJson = definition.getJsonArray("https://w3id.org/edc/v0.0.1/ns/policy").getJsonObject(0);
         var policy = registry.transform(policyJson, Policy.class);
@@ -439,7 +439,7 @@ class DeclaredElapsedTimeTest {
     }
 
     private static PolicyContext context(String scope, Map<String, Object> claims) {
-        var agent = new ParticipantAgent(claims, emptyMap());
+        var agent = new ParticipantAgent("did:web:test-participant", claims, emptyMap());
         return switch (scope) {
             case CATALOG_SCOPE -> new CatalogPolicyContext(agent);
             case NEGOTIATION_SCOPE -> new ContractNegotiationPolicyContext(agent);

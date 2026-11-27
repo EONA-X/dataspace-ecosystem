@@ -28,6 +28,7 @@ final class MigrationScripts {
     private static final String MIGRATION_ROOT = "src/main/resources/db/migration";
     private static final int MIGRATION_ROOT_DEPTH = Path.of(MIGRATION_ROOT).getNameCount() + 1;
     private static final Set<String> PRUNED_DIRECTORIES = Set.of("build", ".git", ".gradle", ".idea");
+    private static final int BASELINE_DAY = 20260801;
     private static final Pattern VERSION = Pattern.compile("^V(?<version>[0-9]+(?:\\.[0-9]+)*)__");
 
     /**
@@ -123,6 +124,26 @@ final class MigrationScripts {
                 .flatMap(MigrationScripts::scriptsIn)
                 .sorted(BY_VERSION)
                 .toList();
+    }
+
+    /**
+     * The frozen 0.14 baseline: applied once on an empty database, recorded without running on an existing
+     * one, never replayed. It is the scripts whose first version segment is {@link #BASELINE_DAY}.
+     */
+    static List<Path> baseline() {
+        return all().stream().filter(MigrationScripts::isBaseline).toList();
+    }
+
+    /**
+     * Every script after the baseline: the ones a migrated database goes through and Flyway may meet again.
+     */
+    static List<Path> deltas() {
+        return all().stream().filter(script -> !isBaseline(script)).toList();
+    }
+
+    private static boolean isBaseline(Path script) {
+        var version = versionOf(script);
+        return !version.isEmpty() && version.get(0) == BASELINE_DAY;
     }
 
     static List<Path> in(String... setNames) {

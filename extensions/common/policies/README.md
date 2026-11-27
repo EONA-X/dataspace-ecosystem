@@ -257,7 +257,7 @@ The default is the legacy EONA-X alias, so an unconfigured runtime behaves as be
 `CatalogDiscoveryConstraintFunction`/`groups-emds` (#595) depends on the `MembershipCredential` credential definition mapping the `groups` attestation field into `credentialSubject.groups`. This mapping is new — any deployment whose `membership-credential-def` was created before this fix (any format: `{input:"groups", output:"credentialSubject.groups", required:false}`) will keep issuing VCs with no `groups` claim at all, and the constraint will always report "no matching claim" regardless of policy or attestation content, until the credential definition is patched:
 
 ```
-PUT .../issueradmin/v1alpha/participants/<issuer_did_b64>/credentialdefinitions
+PUT .../issueradmin/v1beta/participants/<issuer_did_b64>/credentialdefinitions
 ```
 ```json
 {
@@ -281,7 +281,7 @@ PUT .../issueradmin/v1alpha/participants/<issuer_did_b64>/credentialdefinitions
 Also make sure the holder's attestation actually carries the `groups` value the mapping will forward — the credential definition only *maps* the field, it doesn't invent its content:
 
 ```
-POST/PUT .../issueradmin/v1alpha/participants/<issuer_did_b64>/attestation-membership
+POST/PUT .../issueradmin/v1beta/participants/<issuer_did_b64>/attestation-membership
 ```
 ```json
 {
@@ -297,15 +297,15 @@ POST/PUT .../issueradmin/v1alpha/participants/<issuer_did_b64>/attestation-membe
 The mapping change is not retroactive: VCs already sitting in `credential_resource` were issued under the old mapping and permanently lack `groups`. Since `getCredentialList` returns the holder's whole VC list with no ordering, and `JsonPathCredentialConstraintFunction`, `CatalogDiscoveryConstraintFunction` and `NonFullMemberDefaultDenyValidator` take the first matching credential (`findFirst`), a pre-migration VC left in place can keep winning policy evaluation over a freshly re-issued one. Every holder needs its old `MembershipCredential`(s) purged and re-requested after the mapping fix:
 
 ```
-GET .../identity/v1alpha/participants/<holder_did_b64>/credentials?type=MembershipCredential
+GET .../identity/v1beta/participants/<holder_did_b64>/credentials?type=MembershipCredential
 ```
 → collect every `"id"` in the response, then for each:
 ```
-DELETE .../identity/v1alpha/participants/<holder_did_b64>/credentials/<id>
+DELETE .../identity/v1beta/participants/<holder_did_b64>/credentials/<id>
 ```
 then re-request:
 ```
-POST .../identity/v1alpha/participants/<holder_did_b64>/credentials/request
+POST .../identity/v1beta/participants/<holder_did_b64>/credentials/request
 ```
 ```json
 {

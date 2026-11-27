@@ -18,10 +18,11 @@ dependencies {
     runtimeOnly(libs.bundles.connector)
     runtimeOnly(libs.bundles.identity)
     runtimeOnly(libs.edc.identitytrust.core)
+    // EDC 0.16 no longer gets the RevocationServiceRegistry from IdentityHub.
+    runtimeOnly(libs.edc.iam.verifiablecredentials)
     runtimeOnly(libs.edc.identitytrust.issuersconfiguration)
     runtimeOnly(libs.edc.sql.jti.store)
     runtimeOnly(libs.edc.oauth2.oauth2client)
-    runtimeOnly(libs.edc.dsp08.apiconfiguration)
     runtimeOnly(libs.edc.dsp)
 }
 

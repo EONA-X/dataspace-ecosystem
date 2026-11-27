@@ -47,6 +47,18 @@ identity-hub does not use it: it creates its participant through
 | `edc.vault.hashicorp.token` | none (optional) | Vault token, same use. | same |
 | `edc.vault.hashicorp.folder` | none (optional) | Vault folder path, same use. | same |
 
+## EDC 0.16 and 0.17: `edc.encryption.strict`
+
+The private entry `edc.vault.hashicorp.config` is stored unencrypted. EDC 0.16 and 0.17 read sensitive participant
+config through an `EncryptionAlgorithmRegistry` whose default algorithm is `aes`; no AES module is on the classpaths and
+`edc.encryption.strict` defaults to `true`, so reading the entry fails with
+`Failed to decrypt sensitive config value for key edc.vault.hashicorp.config` (HTTP 500 on a management catalog request,
+an empty cache with no error for the federated catalog crawler). A runtime that uses this extension on EDC 0.16 or 0.17
+must set `edc.encryption.strict=false`. The key does not exist in 0.15 and is not needed on 0.18.1.
+
+The federated catalog of the authority stays on 0.16 during the 0.18 migration: the `federatedcatalog` chart 0.1.4
+sets the key by default (dataspace-charts). Details: `docs/devlog/2026-11-13-edc-0.16-upgrade-guide.md`.
+
 ## Tests
 
 `src/test/java/org/eclipse/dse/common/participantcontext/SingleParticipantContextVaultSeedExtensionTest.java`.

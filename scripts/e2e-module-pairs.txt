@@ -1,4 +1,3 @@
-authority:federated-catalog
 authority:federated-catalog-filter
 authority:identity-hub
 authority:issuer-service

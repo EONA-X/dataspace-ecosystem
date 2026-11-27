@@ -60,9 +60,15 @@ test:lint:
     - ./gradlew checkstyleMain checkstyleTest checkstyleTestFixtures --build-cache
   allow_failure: true
 
+# TODO eona-x/backlog#1294: authority:federated-catalog is not in scripts/e2e-module-pairs.txt (and deploy.sh excludes its values):
+# it stays on the 0.16 image already on the VM until its 0.17 query API is adapted.
 test:e2e-build-push-deploy:
   extends: .docker-build-push
   stage: test
+  # Downloads no artifacts: build-package.sh runs its own ./gradlew, and build:compile
+  # artifacts expire after 1 hour (absent on schedule), so a late manual play would fail
+  # with "could not retrieve the needed artifacts: build:compile".
+  dependencies: []
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: on_success
@@ -103,8 +109,12 @@ test:e2e:
   needs:
     # Optional: build:compile absent on schedule. test:e2e-build-push-deploy deliberately
     # not listed: GitLab blocks a manual job on an unplayed optional need too.
+    # artifacts: false -- build:compile artifacts expire after 1 hour, so a late manual play
+    # would fail with "could not retrieve the needed artifacts: build:compile". ./gradlew
+    # below recompiles on its own.
     - job: build:compile
       optional: true
+      artifacts: false
   # Shared VM/K8s state -- serializes with test:e2e-build-push-deploy, project-wide.
   resource_group: lourmel-e2e
   variables:

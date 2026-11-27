@@ -17,6 +17,7 @@ extensions. Nothing here is a runtime on its own; launchers pull these modules i
 | `spi/migration-spi` | Neutral migration contract: `MigrationRegistry` extension point and the `MigrationSet(moduleName, dataSourceName, location, shared)` record. |
 | [`extensions/common/metrics/custom-micrometer`](metrics/custom-micrometer/README.md) | Micrometer instrumentation with DSE latency SLO buckets. |
 | `extensions/common/migration` | [`flyway-core`](migration/flyway-core/README.md) (runs registered sets with Flyway, optional barrier) and [`migration-shared`](migration/migration-shared/README.md) (set for objects owned by no single store, today `edc_lease`). |
+| [`extensions/common/noop-discovery-service`](noop-discovery-service/README.md) | Default `DiscoveryService` that always fails, for runtimes without a control plane (EDC 0.18 DCP core requires one). Only in the telemetry-agent base. |
 | [`extensions/common/odrl-policy-did-validation`](odrl-policy-did-validation/README.md) | Adds a `ContractRequest` validator that rejects an `assigner` that is not a DID. |
 | [`extensions/common/participant-context-single-vault-seed`](participant-context-single-vault-seed/README.md) | Single-participant context for a runtime, and seeding of its HashiCorp Vault configuration. |
 | [`extensions/common/policies`](policies/README.md) | DSE ODRL constraint functions (membership, VC claims), IATP scope patch. |
@@ -55,8 +56,8 @@ Properties are documented in the module READMEs, next to the code that reads the
 | [telemetry-store-sql](store/sql/telemetry-store-sql/README.md) | `edc.datasource.telemetry.record` |
 
 [policies](policies/README.md), [odrl-policy-did-validation](odrl-policy-did-validation/README.md),
-[vc-revocation-patch](vc-revocation-patch/README.md) and [custom-micrometer](metrics/custom-micrometer/README.md)
-define no `@Setting`.
+[vc-revocation-patch](vc-revocation-patch/README.md), [noop-discovery-service](noop-discovery-service/README.md) and
+[custom-micrometer](metrics/custom-micrometer/README.md) define no `@Setting`.
 
 `edc.sql.schema.autocreate` is not defined in this domain. Its default is `false` (upstream default in
 `SqlSchemaBootstrapperExtension`; no launcher of this repository overrides it), so the 0.14.0 baseline migrations own

@@ -2,7 +2,7 @@ package org.eclipse.dse.identityhub.seed;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import org.eclipse.edc.iam.did.spi.document.Service;
-import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipantContextResponse;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static java.util.Optional.ofNullable;
-import static org.eclipse.edc.identityhub.spi.authentication.ServicePrincipal.ROLE_ADMIN;
+import static org.eclipse.edc.identityhub.spi.participantcontext.IdentityApiScopes.ADMIN;
 
 public class ParticipantContextSeedExtension implements ServiceExtension {
 
@@ -62,7 +62,7 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
     private Monitor monitor;
 
     @Inject
-    private ParticipantContextService participantContextService;
+    private IdentityHubParticipantContextService participantContextService;
 
     @Inject
     private ParticipantContextConfigService configService;
@@ -117,7 +117,7 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
                         .privateKeyAlias(privateKeyAlias)
                         .publicKeyPem(publicKeyPem)
                         .build())
-                .roles(List.of(ROLE_ADMIN));
+                .scopes(List.of(ADMIN));
         typeManager.readValue(services, tr).forEach(builder::serviceEndpoint);
         ofNullable(vaultConfigJson()).ifPresent(json -> builder.property(VAULT_CONFIG_PROPERTY, json));
         return participantContextService.createParticipantContext(builder.build())

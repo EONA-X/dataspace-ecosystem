@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Seeds the super-user participant context of the identity hub at startup: admin role, key, service endpoints and vault
+Seeds the super-user participant context of the identity hub at startup: admin scope, key, service endpoints and vault
 config.
 
 ## Usage
@@ -40,8 +40,10 @@ are set; otherwise no vault config is seeded, neither on creation nor on re-seed
    `EdcException`, including when the context does not exist yet (upstream `deleteParticipantContext` returns not-found).
 2. If the participant context already exists, only its per-participant vault config (`edc.vault.hashicorp.config`) is
    re-seeded, because the in-memory config store is wiped on restart.
-3. Otherwise the seed reads the STS public key from the vault and creates an active participant context with role
-   `ROLE_ADMIN`, key id `<participantId>#my-key`, the configured service endpoints and the vault config.
+3. Otherwise the seed reads the STS public key from the vault and creates an active participant context with scope
+   `identity-api:admin` (`IdentityApiScopes.ADMIN`, EDC 0.18; roles before), key id `<participantId>#my-key`, the
+   configured service endpoints and the vault config. A context that already exists is not updated (step 2): one
+   created before 0.18 keeps what it was created with.
 4. If the creation fails, the seed throws.
 
 The context may stay in `CREATED` state after step 3; see the

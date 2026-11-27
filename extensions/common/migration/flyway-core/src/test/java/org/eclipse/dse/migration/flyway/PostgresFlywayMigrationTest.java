@@ -4,7 +4,6 @@ import org.eclipse.edc.junit.annotations.ComponentTest;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
 import org.flywaydb.core.api.exception.FlywayValidateException;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,6 +17,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -73,14 +73,9 @@ class PostgresFlywayMigrationTest {
     private final Monitor monitor = mock();
 
     /**
-     * Known limitation, not a regression: {@code CREATE UNIQUE INDEX ... ON edc_lease (lease_id)}
-     * lives inside a checksum-frozen 0.14 baseline file and cannot be corrected there. It fails as
-     * soon as this replays {@code baselineOnMigrate} from zero against {@code fixtures/schema-0.14.sql},
-     * a fixture that predates the frozen baseline's own inconsistency. No code change can close this
-     * path -- {@code edc.sql.schema.autocreate=false} is what prevents it from ever happening for real
-     * (see {@code flyway-core/README.md#tests}).
+     * A database migrated from 0.14 and one created in the 0.15 shape end on the same schema once every
+     * migration has run.
      */
-    @Tag("known-limitation")
     @Test
     void migratedFrom014_convergesWithFreshly015Database() {
         var migrated = PostgresTestDatabase.createWith("fixtures/schema-0.14.sql");
@@ -92,6 +87,25 @@ class PostgresFlywayMigrationTest {
         assertThat(migrated.columns()).containsExactlyElementsOf(fresh.columns());
         assertThat(migrated.constraints()).containsExactlyElementsOf(fresh.constraints());
         assertThat(migrated.indexes()).containsExactlyElementsOf(fresh.indexes());
+    }
+
+    /**
+     * The whole chain as Flyway runs it at boot: a database left by EDC 0.14 ends on the schema the EDC
+     * version being built creates. The {@code PostgresEdc0*MigrationTest} classes check each step on its own,
+     * with the scripts executed outside Flyway; this checks the steps together, in Flyway's order and with its
+     * configuration.
+     */
+    @Test
+    void migratedFrom014_endsOnTheCurrentSchema() {
+        assertEndsOnTheCurrentSchema("fixtures/schema-0.14.sql");
+    }
+
+    /**
+     * Same as {@link #migratedFrom014_endsOnTheCurrentSchema()} from 0.15, the version the environments run.
+     */
+    @Test
+    void migratedFrom015_endsOnTheCurrentSchema() {
+        assertEndsOnTheCurrentSchema("fixtures/schema-0.15.sql");
     }
 
     @Test
@@ -297,6 +311,28 @@ class PostgresFlywayMigrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    /**
+     * DSE creates tables of its own, absent from the upstream fixture: they are left out. Inside an upstream
+     * table the migrated database must hold exactly what the current version creates, nothing left over.
+     */
+    private void assertEndsOnTheCurrentSchema(String fixture) {
+        var migrated = PostgresTestDatabase.createWith(fixture);
+        var current = PostgresTestDatabase.createWithCurrentSchema();
+
+        migrate(migrated);
+
+        var upstreamTables = current.columnNames().stream()
+                .map(column -> column.substring(0, column.indexOf('.')))
+                .collect(Collectors.toSet());
+        assertThat(migrated.columns())
+                .filteredOn(column -> upstreamTables.contains(column.substring(0, column.indexOf('.'))))
+                .containsExactlyElementsOf(current.columns());
+        assertThat(migrated.constraints())
+                .filteredOn(constraint -> upstreamTables.contains(constraint.substring(0, constraint.indexOf(' '))))
+                .containsExactlyElementsOf(current.constraints());
+        assertThat(migrated.indexes()).containsAll(current.indexes());
     }
 
     private int migrate(PostgresTestDatabase database) {

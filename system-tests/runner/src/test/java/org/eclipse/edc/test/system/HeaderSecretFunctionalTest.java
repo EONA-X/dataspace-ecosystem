@@ -152,8 +152,8 @@ class HeaderSecretFunctionalTest extends AbstractEndToEndTests {
 
     private String negotiateAndGetContractId(String assetId) {
         var transferProcessId = negotiationContractAndStartTransfer(CONSUMER, PROVIDER, assetId);
-        return CONSUMER.participantClient().baseManagementRequest()
-                .get("/v3/transferprocesses/" + transferProcessId)
+        return CONSUMER.participantClient().managementV3Request()
+                .get("/transferprocesses/" + transferProcessId)
                 .then().statusCode(200).extract().body().jsonPath().getString("contractId");
     }
 }

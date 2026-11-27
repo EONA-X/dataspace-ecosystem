@@ -370,7 +370,7 @@ class DeclaredTermsTest {
     }
 
     private static PolicyContext context(String scope, Map<String, Object> claims) {
-        var agent = new ParticipantAgent(claims, emptyMap());
+        var agent = new ParticipantAgent("did:web:test-participant", claims, emptyMap());
         return switch (scope) {
             case CATALOG_SCOPE -> new CatalogPolicyContext(agent);
             case NEGOTIATION_SCOPE -> new ContractNegotiationPolicyContext(agent);

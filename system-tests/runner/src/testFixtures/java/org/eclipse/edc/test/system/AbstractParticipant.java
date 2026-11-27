@@ -98,7 +98,7 @@ abstract class AbstractParticipant extends AbstractEntity {
                     "description", description
             );
             createAssetOrSkip(assetId, assetProps, dataAddressProps);
-            postOrSkip(participantClient().baseManagementRequest().contentType(JSON).body(policyDefinition), "/v3/policydefinitions");
+            postOrSkip(participantClient().managementV3Request().contentType(JSON).body(policyDefinition), "/policydefinitions");
             var policyId = policyDefinition.getString(ID);
             participantClient().createContractDefinition(assetId, UUID.randomUUID().toString(), policyId, policyId);
         });
@@ -112,7 +112,7 @@ abstract class AbstractParticipant extends AbstractEntity {
                 .add("properties", createObjectBuilder(properties))
                 .add("dataAddress", createObjectBuilder(dataAddressProperties))
                 .build();
-        postOrSkip(participantClient().baseManagementRequest().contentType(JSON).body(requestBody), "/v3/assets");
+        postOrSkip(participantClient().managementV3Request().contentType(JSON).body(requestBody), "/assets");
     }
 
     public String createPolicyDefinition(JsonObject policy) {
@@ -124,11 +124,11 @@ abstract class AbstractParticipant extends AbstractEntity {
                 .add("policy", policy)
                 .build();
 
-        return participantClient().baseManagementRequest()
+        return participantClient().managementV3Request()
                 .contentType(JSON)
                 .body(requestBody)
                 .when()
-                .post("/v3/policydefinitions")
+                .post("/policydefinitions")
                 .then()
                 .log().ifError()
                 .statusCode(200)
@@ -146,7 +146,7 @@ abstract class AbstractParticipant extends AbstractEntity {
         var requestBody = requestBodyBuilder.build();
 
         withRetry(PROVISIONING_MAX_ATTEMPTS, () ->
-                postOrSkip(participantClient().baseManagementRequest().contentType(JSON).body(requestBody), "/v3/secrets"));
+                postOrSkip(participantClient().managementV3Request().contentType(JSON).body(requestBody), "/secrets"));
     }
 
     public <T> T queryData(String contractId, Map<String, String> queryParams, int statusCode, Class<T> clazz) {
@@ -190,6 +190,15 @@ abstract class AbstractParticipant extends AbstractEntity {
 
         public RequestSpecification baseDataRequest() {
             return given().baseUri(this.dataPlaneData.get().toString());
+        }
+
+        /**
+         * Management API v3 request, for the bodies written by hand in these tests. The EDC test client of 0.17
+         * targets v4 by default and builds v4 bodies itself (its own methods stay on v4). Moving these tests to v4
+         * is eona-x/backlog#1229.
+         */
+        public RequestSpecification managementV3Request() {
+            return baseManagementRequest().basePath("/v3");
         }
 
         public static class Builder extends Participant.Builder<ParticipantClient, Builder> {

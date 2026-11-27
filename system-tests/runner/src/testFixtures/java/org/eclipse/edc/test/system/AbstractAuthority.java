@@ -104,7 +104,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/attestations".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/attestations".formatted(did())));
 
         return dto.id();
     }
@@ -124,7 +124,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/attestations".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/attestations".formatted(did())));
 
         return dto.id();
     }
@@ -147,7 +147,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/credentialdefinitions".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/credentialdefinitions".formatted(did())));
     }
 
     private void createDomainCredentialDefinition(String attestationId) {
@@ -166,7 +166,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/credentialdefinitions".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/credentialdefinitions".formatted(did())));
     }
 
     private void createHolder(String name, String did) {
@@ -177,7 +177,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/holders".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/holders".formatted(did())));
     }
 
     private void createParticipantMembershipAttestation(String name, String did) {
@@ -187,7 +187,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/attestation-membership".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/attestation-membership".formatted(did())));
     }
 
     private void createParticipantDomainAttestation(String did) {
@@ -201,7 +201,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                         .baseUri(issuerServiceAdminUrl())
                         .body(dto)
                         .contentType(JSON),
-                "/v1alpha/participants/%s/attestation-domain".formatted(toBase64(did()))));
+                "/v1beta/participants/%s/attestation-domain".formatted(did())));
     }
 
     private void createUnAuthorizedParticipantDomainAttestation(String did) {
@@ -215,7 +215,7 @@ abstract class AbstractAuthority extends AbstractEntity {
                 .body(dto)
                 .contentType(JSON)
                 .when()
-                .post("/v1alpha/participants/%s/attestation-domain".formatted(toBase64(did())))
+                .post("/v1beta/participants/%s/attestation-domain".formatted(did()))
                 .then()
                 .statusCode(HttpStatus.SC_FORBIDDEN);
     }

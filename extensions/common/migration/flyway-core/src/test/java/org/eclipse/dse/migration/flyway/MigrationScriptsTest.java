@@ -56,4 +56,15 @@ class MigrationScriptsTest {
         assertThat(scripts).map(script -> script.getFileName().toString())
                 .containsExactly("not_a_migration.sql", "V20260804.1__first.sql");
     }
+
+    @Test
+    void baselineAndDeltas_splitEveryScript_atTheFrozen014Baseline() {
+        var all = MigrationScripts.all();
+
+        assertThat(MigrationScripts.baseline()).isNotEmpty()
+                .allMatch(script -> script.getFileName().toString().startsWith("V20260801."));
+        assertThat(MigrationScripts.deltas()).isNotEmpty()
+                .noneMatch(script -> script.getFileName().toString().startsWith("V20260801."));
+        assertThat(MigrationScripts.baseline().size() + MigrationScripts.deltas().size()).isEqualTo(all.size());
+    }
 }

@@ -1,18 +1,19 @@
 package org.eclipse.dse.common.participantcontext;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.eclipse.edc.participantcontext.single.spi.SingleParticipantContextSupplier;
 import org.eclipse.edc.participantcontext.spi.config.model.ParticipantContextConfiguration;
 import org.eclipse.edc.participantcontext.spi.config.store.ParticipantContextConfigStore;
 import org.eclipse.edc.participantcontext.spi.identity.ParticipantIdentityResolver;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
-import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
 import org.eclipse.edc.runtime.metamodel.annotation.Setting;
+import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
-import org.eclipse.edc.spi.types.TypeManager;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -35,6 +36,10 @@ import static org.eclipse.edc.spi.system.ServiceExtensionContext.ANONYMOUS_PARTI
 public class SingleParticipantContextVaultSeedExtension implements ServiceExtension {
 
     public static final String EXTENSION_NAME = "Single Participant Context Vault Seed Extension";
+
+    // Not injecting TypeManager: since EDC 0.16 BootServicesExtension needs the SingleParticipantContextSupplier provided
+    // here, and TypeManager comes from RuntimeCoreServicesExtension, which needs BootServicesExtension: a dependency cycle.
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final String VAULT_CONFIG_URL_KEY = "vaultUrl";
     private static final String VAULT_CONFIG_SECRET_PATH_KEY = "secretPath";
@@ -61,9 +66,6 @@ public class SingleParticipantContextVaultSeedExtension implements ServiceExtens
 
     @Setting(description = "Hashicorp Vault folder, reused to seed this runtime's own per-participant vault-config", key = "edc.vault.hashicorp.folder", required = false)
     private String vaultFolder;
-
-    @Inject
-    private TypeManager typeManager;
 
     @Override
     public String name() {
@@ -114,7 +116,11 @@ public class SingleParticipantContextVaultSeedExtension implements ServiceExtens
         }
         Map<String, String> credentials = Map.of("token", vaultToken);
         Map<String, Object> settings = Map.of("config", config, "credentials", credentials);
-        return Optional.of(typeManager.writeValueAsString(settings));
+        try {
+            return Optional.of(MAPPER.writeValueAsString(settings));
+        } catch (JsonProcessingException e) {
+            throw new EdcException("Cannot serialize the per-participant vault config", e);
+        }
     }
 
     private static final class SingleParticipantContextConfigStore implements ParticipantContextConfigStore {

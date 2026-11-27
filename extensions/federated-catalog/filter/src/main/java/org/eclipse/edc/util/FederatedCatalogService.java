@@ -17,6 +17,7 @@ import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 
 import java.io.IOException;
@@ -78,7 +79,7 @@ public class FederatedCatalogService {
             // restrictions govern what OTHER participants may discover, not the publisher's own
             // view. Compared against the caller's verified MembershipCredential subject, not a
             // client-supplied id, which would let anyone spoof another participant's view.
-            if (catalog.getParticipantId() != null && catalog.getParticipantId().equals(resolveCallerDid(policyContext.participantAgent()))) {
+            if (catalog.getParticipantId() != null && catalog.getParticipantId().equals(callerDid(policyContext.participantAgent().getClaims()))) {
                 filteredCatalogs.add(catalog);
                 continue;
             }
@@ -107,8 +108,8 @@ public class FederatedCatalogService {
      * for the self-view bypass above. Returns null if absent, which {@link #filterCatalog} treats
      * as "never bypass" rather than matching a catalog with no participantId either.
      */
-    private String resolveCallerDid(ParticipantAgent agent) {
-        Object vcClaim = agent.getClaims().get(VC_CLAIMS);
+    private String callerDid(Map<String, Object> claims) {
+        Object vcClaim = claims.get(VC_CLAIMS);
         if (!(vcClaim instanceof List<?> list)) {
             return null;
         }
@@ -161,8 +162,12 @@ public class FederatedCatalogService {
 
     protected CatalogDiscoveryPolicyContext createContext(ClaimToken participantVcs) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put(VC_CLAIMS, participantVcs.getClaim(VC_CLAIMS));
-        ParticipantAgent agent = new ParticipantAgent(claims, Collections.emptyMap());
+        // ParticipantAgent copies its claims with Map.copyOf since EDC 0.16, which rejects a null value.
+        Optional.ofNullable(participantVcs.getClaim(VC_CLAIMS)).ifPresent(vcs -> claims.put(VC_CLAIMS, vcs));
+        // ParticipantAgent refuses a null identity since EDC 0.16. The caller's verified DID is the trusted identity
+        // used elsewhere in this service; no policy function reads the agent identity.
+        String identity = Optional.ofNullable(callerDid(claims)).orElse(ServiceExtensionContext.ANONYMOUS_PARTICIPANT);
+        ParticipantAgent agent = new ParticipantAgent(identity, claims, Collections.emptyMap());
         return new CatalogDiscoveryPolicyContext(agent);
     }
 

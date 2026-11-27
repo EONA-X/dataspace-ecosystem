@@ -7,7 +7,7 @@ import org.eclipse.dse.spi.telemetry.RequestTelemetryPolicyContext;
 import org.eclipse.dse.spi.telemetry.TelemetryPolicy;
 import org.eclipse.edc.http.spi.EdcHttpClient;
 import org.eclipse.edc.iam.did.spi.resolution.DidResolverRegistry;
-import org.eclipse.edc.jwt.signer.spi.JwsSignerProvider;
+import org.eclipse.edc.jwt.spi.signer.JwsSignerProvider;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
@@ -36,19 +36,19 @@ import static org.eclipse.edc.statemachine.StateMachineConfiguration.DEFAULT_SEN
 @Provides({TelemetryAgent.class, TelemetryServiceCredentialManager.class})
 public class TelemetryAgentCoreExtension implements ServiceExtension {
 
-    @Setting(description = "Whether the telemetry service credentials manager is enabled. When false, the credential manager does not start and a dummy token is used instead.", type = "boolean", defaultValue = "true")
+    @Setting(description = "Whether the telemetry service credentials manager is enabled. When false, the credential manager does not start and a dummy token is used instead.", defaultValue = "true")
     private static final String TELEMETRY_AGENT_CREDENTIALS_MANAGER_ENABLED = "dse.telemetry-agent.credentials-manager.enabled";
 
-    @Setting(description = "The iteration wait time in milliseconds in the telemetry agent state machine. Default value " + DEFAULT_ITERATION_WAIT, type = "long")
+    @Setting(description = "The iteration wait time in milliseconds in the telemetry agent state machine. Default value " + DEFAULT_ITERATION_WAIT)
     private static final String TELEMETRY_AGENT_MACHINE_ITERATION_WAIT_MILLIS = "dse.telemetry-agent.state-machine.iteration-wait-millis";
 
-    @Setting(description = "The batch size in the telemetry agent state machine. Default value " + DEFAULT_BATCH_SIZE, type = "int")
+    @Setting(description = "The batch size in the telemetry agent state machine. Default value " + DEFAULT_BATCH_SIZE)
     private static final String TELEMETRY_AGENT_MACHINE_BATCH_SIZE = "dse.telemetry-agent.state-machine.batch-size";
 
-    @Setting(description = "How many times a specific operation must be tried before terminating the telemetry agent with error", type = "int", defaultValue = DEFAULT_SEND_RETRY_LIMIT + "")
+    @Setting(description = "How many times a specific operation must be tried before terminating the telemetry agent with error", defaultValue = DEFAULT_SEND_RETRY_LIMIT + "")
     private static final String TELEMETRY_AGENT_SEND_RETRY_LIMIT = "dse.telemetry-agent.send.retry.limit";
 
-    @Setting(description = "The base delay for the telemetry agent retry mechanism in millisecond", type = "long", defaultValue = DEFAULT_SEND_RETRY_BASE_DELAY + "")
+    @Setting(description = "The base delay for the telemetry agent retry mechanism in millisecond", defaultValue = DEFAULT_SEND_RETRY_BASE_DELAY + "")
     private static final String TELEMETRY_AGENT_SEND_RETRY_BASE_DELAY_MS = "dse.telemetry-agent.send.retry.base-delay.ms";
 
     @Setting(description = "Authority did", key = "dse.authority.did", required = true)

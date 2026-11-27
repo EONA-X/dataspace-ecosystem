@@ -7,7 +7,9 @@ import jakarta.ws.rs.ext.WriterInterceptorContext;
 import org.eclipse.dse.edc.spi.telemetryagent.DataConsumptionRecord;
 import org.eclipse.dse.edc.spi.telemetryagent.TelemetryRecordStore;
 import org.eclipse.edc.spi.monitor.Monitor;
+import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.spi.telemetry.Telemetry;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -25,6 +27,7 @@ import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.TR
 import static org.eclipse.dse.edc.spi.telemetryagent.BillingRequestProperties.TRACE_PARENT_HEADER;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -45,6 +48,24 @@ class DataConsumptionMetricsPublisherTest {
     private final Monitor monitor = mock();
 
     private final DataConsumptionMetricsPublisher publisher = new DataConsumptionMetricsPublisher(telemetryRecordStore, monitor, telemetry, PARTICIPANT_ID);
+
+    @BeforeEach
+    void storeAcceptsRecords() {
+        when(telemetryRecordStore.save(any())).thenReturn(StoreResult.success());
+    }
+
+    @Test
+    void filter_storeRefusesTheRecord_logsWarningAndKeepsServingTheResponse() {
+        when(responseContext.getEntity()).thenReturn(null);
+        when(responseContext.getStatus()).thenReturn(200);
+        when(requestContext.getProperty(RESOLVED_AGREEMENT_ID_PROPERTY)).thenReturn("contract-123");
+        when(telemetry.getCurrentTraceContext()).thenReturn(new HashMap<>());
+        when(telemetryRecordStore.save(any())).thenReturn(StoreResult.alreadyLeased("leased by another runtime"));
+
+        publisher.filter(requestContext, responseContext);
+
+        verify(monitor).warning(contains("leased by another runtime"));
+    }
 
     @Test
     void filter_noEntity_publishesImmediatelyWithZeroSize() {
