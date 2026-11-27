@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static java.lang.String.format;
@@ -210,8 +211,7 @@ public class VaultDiscoveryService {
             return false;
             
         } catch (Exception e) {
-            LOGGER.warning(format("Could not check processed status for EDR %s: %s", edrKey, e.getMessage()));
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, format("Could not check processed status for EDR %s: %s", edrKey, e.getMessage()), e);
             return false;
         }
     }

@@ -11,14 +11,14 @@ import org.eclipse.edc.spi.system.ServiceExtension;
  * control plane does, and it brings its own implementation, so this one is a default that yields to it. The other
  * runtimes already get a {@link DiscoveryService} from their BOM (identity hub, issuer service, telemetry service).
  */
-@Extension(value = NoopDiscoveryServiceExtension.NAME)
+@Extension(value = NoopDiscoveryServiceExtension.EXTENSION_NAME)
 public class NoopDiscoveryServiceExtension implements ServiceExtension {
 
-    public static final String NAME = "Noop Discovery Service";
+    public static final String EXTENSION_NAME = "Noop Discovery Service";
 
     @Override
     public String name() {
-        return NAME;
+        return EXTENSION_NAME;
     }
 
     @Provider(isDefault = true)

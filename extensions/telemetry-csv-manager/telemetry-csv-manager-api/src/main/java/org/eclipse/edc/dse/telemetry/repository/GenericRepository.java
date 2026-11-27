@@ -2,6 +2,7 @@ package org.eclipse.edc.dse.telemetry.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
+import jakarta.persistence.criteria.CriteriaQuery;
 
 import java.util.List;
 
@@ -23,8 +24,8 @@ public abstract class GenericRepository<T> {
         executeInTransaction(() -> em.persist(entity));
     }
 
-    public void update(T entity) {
-        em.merge(entity);
+    public T update(T entity) {
+        return em.merge(entity);
     }
 
     public void updateTransactional(T entity) {
@@ -44,7 +45,9 @@ public abstract class GenericRepository<T> {
     }
 
     public List<T> findAll() {
-        return em.createQuery("FROM " + type.getSimpleName(), type).getResultList();
+        CriteriaQuery<T> query = em.getCriteriaBuilder().createQuery(type);
+        query.select(query.from(type));
+        return em.createQuery(query).getResultList();
     }
 
     /**

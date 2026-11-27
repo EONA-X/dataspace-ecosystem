@@ -46,7 +46,7 @@ class JsonObjectToAgreementsRetirementEntryTransformerTest {
         assertThat(result).isInstanceOf(AgreementsRetirementEntry.class);
         assertThat(result.getAgreementId()).isEqualTo("agreementId");
         assertThat(result.getReason()).isEqualTo("reason");
-        assertThat(result.getAgreementRetirementDate()).isNotNull();
+        assertThat(result.getAgreementRetirementDate()).isPositive();
     }
 
 }

@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -139,8 +140,7 @@ public class AutomaticDiscoveryQueueService extends FileQueueService {
             }
             
         } catch (Exception e) {
-            LOGGER.severe(format("Error during orphaned proxy cleanup: %s", e.getMessage()));
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, format("Error during orphaned proxy cleanup: %s", e.getMessage()), e);
         }
     }
     
