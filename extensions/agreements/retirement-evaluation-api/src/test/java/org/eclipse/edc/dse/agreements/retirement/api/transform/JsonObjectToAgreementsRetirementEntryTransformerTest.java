@@ -24,6 +24,8 @@ import org.eclipse.edc.dse.agreements.retirement.spi.types.AgreementsRetirementE
 import org.eclipse.edc.transform.spi.TransformerContext;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -40,13 +42,15 @@ class JsonObjectToAgreementsRetirementEntryTransformerTest {
                 .add(AgreementsRetirementEntry.AR_ENTRY_REASON, "reason")
                 .build();
 
+        var before = Instant.now().getEpochSecond();
         var result = transformer.transform(jsonEntry, context);
+        var after = Instant.now().getEpochSecond();
 
         assertThat(result).isNotNull();
         assertThat(result).isInstanceOf(AgreementsRetirementEntry.class);
         assertThat(result.getAgreementId()).isEqualTo("agreementId");
         assertThat(result.getReason()).isEqualTo("reason");
-        assertThat(result.getAgreementRetirementDate()).isPositive();
+        assertThat(result.getAgreementRetirementDate()).isBetween(before, after);
     }
 
 }
