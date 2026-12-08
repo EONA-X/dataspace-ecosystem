@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.dse.iam.policy.CredentialsUtils.VC_CLAIM;
 import static org.eclipse.dse.iam.policy.PolicyConstants.DSE_RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT;
 import static org.eclipse.dse.iam.policy.PolicyConstants.MEMBERSHIP_CREDENTIAL_TYPE;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class CatalogDiscoveryConstraintFunctionTest {
 
@@ -35,6 +37,30 @@ class CatalogDiscoveryConstraintFunctionTest {
     private static final String SUBJECT = "did:web:subject";
 
     private final CatalogDiscoveryConstraintFunction function = new CatalogDiscoveryConstraintFunction();
+
+    @Test
+    void parseToList_stripsQuotesAndSurroundingSpaces() {
+        var result = CatalogDiscoveryConstraintFunction.parseToList("[ 'a' ,  \"b\"   ,c ]");
+
+        assertThat(result).containsExactly("a", "b", "c");
+    }
+
+    @Test
+    void parseToList_stripsControlCharacterAtElementEdge() {
+        var result = CatalogDiscoveryConstraintFunction.parseToList("[a" + (char) 1 + ",b]");
+
+        assertThat(result).containsExactly("a", "b");
+    }
+
+    @Test
+    void parseToList_runsInLinearTime_onLongRunOfSpaces() {
+        var element = "a" + " ".repeat(100_000) + "a";
+
+        var result = assertTimeoutPreemptively(Duration.ofSeconds(2),
+                () -> CatalogDiscoveryConstraintFunction.parseToList("[" + element + "]"));
+
+        assertThat(result).containsExactly(element);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {DSE_RESTRICTED_CATALOG_DISCOVERY_CONSTRAINT + ".$.type.foo"})

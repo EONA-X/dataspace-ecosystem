@@ -978,7 +978,7 @@ public class KubernetesDeployerService {
         safeName = safeName.toLowerCase()
                 .replaceAll("[^a-z0-9-]", "") // Remove invalid chars completely
                 .replaceAll("-+", "-") // Collapse multiple dashes
-                .replaceAll("^-|-$", ""); // Remove leading/trailing dashes
+                .replaceAll("(?:^-)|(?:-$)", ""); // Remove leading/trailing dashes
 
         // Limit length for Kubernetes (keep it short for proxy names)
         if (safeName.length() > MAX_SAFE_PARTICIPANT_LENGTH) {
@@ -1007,7 +1007,7 @@ public class KubernetesDeployerService {
                 .replace("%", "")
                 .replaceAll("[^a-zA-Z0-9._-]", "-")
                 .replaceAll("-+", "-")
-                .replaceAll("^-|-$", "");
+                .replaceAll("(?:^-)|(?:-$)", "");
 
         // Limit length (Kubernetes label values can be up to max chars)
         if (safeValue.length() > KUBERNETES_MAX_LABEL_LENGTH) {

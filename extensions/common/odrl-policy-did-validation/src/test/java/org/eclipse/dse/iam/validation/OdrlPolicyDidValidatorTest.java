@@ -6,7 +6,10 @@ import jakarta.json.JsonString;
 import org.eclipse.edc.validator.jsonobject.JsonLdPath;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class OdrlPolicyDidValidatorTest {
 
@@ -72,5 +75,36 @@ class OdrlPolicyDidValidatorTest {
         var result = validator.validate(didString);
 
         assertThat(result.succeeded()).isTrue();
+    }
+
+    @Test
+    void shouldFail_whenMethodSpecificIdStartsWithColon() {
+        var result = validator.validate(Json.createValue("did:web::abc"));
+
+        assertThat(result.failed()).isTrue();
+    }
+
+    @Test
+    void currentlyAccepts_lineBreakInFirstIdSegment() {
+        // Pins the existing permissive regex, not a desired behavior: DID Core forbids a line break here.
+        var result = validator.validate(Json.createValue("did:web:a\nb"));
+
+        assertThat(result.succeeded()).isTrue();
+    }
+
+    @Test
+    void currentlyRejects_lineBreakAfterSecondColon() {
+        var result = validator.validate(Json.createValue("did:web:a:b\nc"));
+
+        assertThat(result.failed()).isTrue();
+    }
+
+    @Test
+    void shouldFailInLinearTime_whenLongIdIsFollowedByColonAndLineBreak() {
+        var input = Json.createValue("did:web:" + "a".repeat(100_000) + ":\nx");
+
+        var result = assertTimeoutPreemptively(Duration.ofSeconds(2), () -> validator.validate(input));
+
+        assertThat(result.failed()).isTrue();
     }
 }

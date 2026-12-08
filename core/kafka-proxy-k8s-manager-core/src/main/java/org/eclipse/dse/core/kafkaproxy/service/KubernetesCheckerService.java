@@ -200,7 +200,7 @@ public class KubernetesCheckerService {
         safeName = safeName.toLowerCase()
                 .replaceAll("[^a-z0-9-]", "-")
                 .replaceAll("-+", "-")
-                .replaceAll("^-|-$", "");
+                .replaceAll("(?:^-)|(?:-$)", "");
         
         // Limit length for Kubernetes
         if (safeName.length() > 15) {

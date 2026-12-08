@@ -75,7 +75,7 @@ public final class CredentialsUtils {
         }
 
         return Arrays.stream(content.split(","))
-                .map(part -> part.trim().replaceAll("^['\"]|['\"]$", ""))
+                .map(part -> part.trim().replaceAll("(?:^['\"])|(?:['\"]$)", ""))
                 .collect(Collectors.toList());
     }
 

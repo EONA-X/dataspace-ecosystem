@@ -109,10 +109,10 @@ public class CatalogDiscoveryConstraintFunction<C extends ParticipantAgentPolicy
 
         raw = raw.substring(1, raw.length() - 1).trim();
 
-        String[] parts = raw.split("\\s*,\\s*");
+        String[] parts = raw.split(",");
 
         for (String part : parts) {
-            part = part.replaceAll("^['\"]|['\"]$", "");
+            part = part.trim().replaceAll("(?:^['\"])|(?:['\"]$)", "");
             if (!part.isEmpty()) {
                 result.add(part);
             }

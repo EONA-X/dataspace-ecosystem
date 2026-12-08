@@ -14,7 +14,7 @@ public class OdrlPolicyDidValidator implements Validator<JsonString> {
     /**
      * Pattern to validate DID format: did:method:method-specific-id
      */
-    private static final Pattern DID_PATTERN = Pattern.compile("^did:[a-z0-9]+:[^:]+.*$");
+    private static final Pattern DID_PATTERN = Pattern.compile("^did:[a-z0-9]+:[^:]++.*$");
     
     private final JsonLdPath path;
 
