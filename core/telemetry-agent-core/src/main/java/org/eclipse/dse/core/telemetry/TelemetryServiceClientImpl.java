@@ -155,11 +155,7 @@ public class TelemetryServiceClientImpl implements TelemetryServiceClient {
     @NotNull
     private Result<String> getStringBody(Response response) {
         try (var body = response.body()) {
-            if (body != null) {
-                return Result.success(body.string());
-            } else {
-                return Result.failure("Body is null");
-            }
+            return Result.success(body.string());
         } catch (IOException e) {
             return Result.failure("Cannot read response body as String: " + e.getMessage());
         }
