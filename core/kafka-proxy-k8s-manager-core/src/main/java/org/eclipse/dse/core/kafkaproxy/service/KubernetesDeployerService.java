@@ -965,13 +965,17 @@ public class KubernetesDeployerService {
         } else if (participantId.contains("://")) { // Handle plain URLs
             try {
                 java.net.URI uri = new java.net.URI(participantId);
-                safeName = uri.getHost();
+                safeName = uri.getHost() != null ? uri.getHost() : uri.getAuthority();
                 if (safeName != null && safeName.contains(".")) {
                     safeName = safeName.split("\\.")[0]; // Take a first part of domain
                 }
             } catch (Exception e) {
                 // Fallback to cleaning the original string
             }
+        }
+
+        if (safeName == null) {
+            safeName = participantId;
         }
 
         // Clean for Kubernetes naming requirements

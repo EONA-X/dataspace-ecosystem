@@ -22,10 +22,7 @@ class KubernetesDeployerServiceTest {
         kubernetesClient = mock(KubernetesClient.class);
         vaultService = mock(VaultService.class);
 
-        deployerService = new KubernetesDeployerService(
-                kubernetesClient, "ns", "image", vaultService, "participant", "1.2.3.4", 9092,
-                false, null, null, null, null, null, false, null, null, null, null, 10, "ClusterIP", null, null, null
-        );
+        deployerService = serviceForParticipant("participant");
     }
 
     void invokeCreateOrUpdateTlsCaConfigMap(String cert) {
@@ -97,5 +94,39 @@ class KubernetesDeployerServiceTest {
         assertTrue(result.length() <= 63);
         assertTrue(result.startsWith("kp-participant-"));
         assertTrue(result.endsWith("-ca"));
+    }
+
+    private KubernetesDeployerService serviceForParticipant(String participantId) {
+        return new KubernetesDeployerService(
+                kubernetesClient, "ns", "image", vaultService, participantId, "1.2.3.4", 9092,
+                false, null, null, null, null, null, false, null, null, null, null, 10, "ClusterIP", null, null, null
+        );
+    }
+
+    @Test
+    void generateTlsCaConfigMapName_participantUrlWithoutHost_fallsBackToAuthority() {
+        assertEquals("kp-underscore80-my-edr-ca",
+                serviceForParticipant("http://under_score:8080/x").generateTlsCaConfigMapName("my-edr"));
+    }
+
+    @Test
+    void generateTlsCaConfigMapName_twoParticipantUrlsWithoutHost_getDistinctNames() {
+        var first = serviceForParticipant("http://provider_a:8282").generateTlsCaConfigMapName("my-edr");
+        var second = serviceForParticipant("http://provider_b:8282").generateTlsCaConfigMapName("my-edr");
+
+        assertEquals("kp-providera828-my-edr-ca", first);
+        assertEquals("kp-providerb828-my-edr-ca", second);
+    }
+
+    @Test
+    void generateTlsCaConfigMapName_participantUrlWithoutAuthority_fallsBackToWholeUrl() {
+        assertEquals("kp-filetmpx-my-edr-ca",
+                serviceForParticipant("file:///tmp/x").generateTlsCaConfigMapName("my-edr"));
+    }
+
+    @Test
+    void generateTlsCaConfigMapName_participantUrlWithHost_usesFirstHostLabel() {
+        assertEquals("kp-ok-my-edr-ca",
+                serviceForParticipant("http://ok.example.com/x").generateTlsCaConfigMapName("my-edr"));
     }
 }

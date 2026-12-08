@@ -307,7 +307,7 @@ public class KafkaProxyKubernetesExtension implements ServiceExtension {
     }
 
     private String stripQuotes(String s) {
-        if (s == null || s.length() < 2) {
+        if (s.length() < 2) {
             return s;
         }
         if ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'"))) {
