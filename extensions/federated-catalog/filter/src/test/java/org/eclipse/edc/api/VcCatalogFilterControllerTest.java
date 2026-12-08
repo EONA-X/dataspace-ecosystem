@@ -3,6 +3,7 @@ package org.eclipse.edc.api;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.FilterRequest;
 import org.eclipse.edc.spi.core.VcTypeScopeAlias;
+import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.IdentityService;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.monitor.Monitor;
@@ -56,5 +57,23 @@ class VcCatalogFilterControllerTest {
         assertThat(response.getStatus()).isEqualTo(Response.Status.NO_CONTENT.getStatusCode());
         verify(identityService).verifyJwtToken(eq(OWN_DID), eq(token), any());
         verifyNoInteractions(federatedCatalogService);
+    }
+
+    @Test
+    void filter_catalogFetchInterrupted_returns500AndRestoresInterruptStatus() throws Exception {
+        var token = TokenRepresentation.Builder.newInstance().token("valid").build();
+        var request = new FilterRequest(token, CONSUMER_DID);
+        var claims = ClaimToken.Builder.newInstance().build();
+        when(identityService.verifyJwtToken(eq(OWN_DID), eq(token), any())).thenReturn(Result.success(claims));
+        when(federatedCatalogService.fetchAndFilterCatalog(claims)).thenThrow(new InterruptedException());
+
+        try {
+            var response = controller.filter(request);
+
+            assertThat(response.getStatus()).isEqualTo(500);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
     }
 }

@@ -68,6 +68,10 @@ public class VcCatalogFilterController implements FederatedCatalogFilterApiV2 {
             } else {
                 return Response.status(Response.Status.NO_CONTENT).build();
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            monitor.severe("Interrupted while processing catalog filter request", e);
+            return Response.status(500).build();
         } catch (Exception e) {
             monitor.severe("Error processing catalog filter request", e);
             return Response.status(500).build();

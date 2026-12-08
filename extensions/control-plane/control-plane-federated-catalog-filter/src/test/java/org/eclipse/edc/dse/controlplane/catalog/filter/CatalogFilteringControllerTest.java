@@ -101,6 +101,25 @@ class CatalogFilteringControllerTest {
         assertThat(response.getEntity()).isEqualTo("[{\"filtered\":true}]");
     }
 
+    @Test
+    void getCatalog_threadInterrupted_shouldRestoreInterruptStatusAndThrow() {
+        when(authorityCatalogDidResolver.fetchCatalogFilterUrl())
+                .thenReturn(Result.success("http://localhost:" + port + "/filter"));
+        var token = TokenRepresentation.Builder.newInstance().token(UUID.randomUUID().toString()).build();
+        when(identityService.obtainClientCredentials(eq(OWN_DID), any())).thenReturn(Result.success(token));
+
+        try {
+            Thread.currentThread().interrupt();
+
+            var thrown = assertThrows(RuntimeException.class, () -> controller.getCatalog());
+
+            assertThat(thrown.getCause()).isInstanceOf(InterruptedException.class);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(VcTypeScopeAlias.class)
     void getCatalog_success_shouldBuildTokenParametersWithExpectedClaims(VcTypeScopeAlias scopeAlias) {

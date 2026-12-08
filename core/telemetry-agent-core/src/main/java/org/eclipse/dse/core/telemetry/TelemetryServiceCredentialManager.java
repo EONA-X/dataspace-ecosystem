@@ -71,6 +71,7 @@ public class TelemetryServiceCredentialManager {
                 return executor.awaitTermination(shutdownTimeout, SECONDS);
             } catch (InterruptedException e) {
                 monitor.severe(format("TelemetryCredentialsManager [%s] await termination failed", name), e);
+                Thread.currentThread().interrupt();
                 return false;
             }
         });
