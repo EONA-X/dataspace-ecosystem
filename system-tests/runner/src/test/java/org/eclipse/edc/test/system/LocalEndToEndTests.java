@@ -68,6 +68,7 @@ import static org.eclipse.edc.test.system.AbstractAuthority.DOMAIN_TRAVEL;
 import static org.eclipse.edc.test.system.LocalConsumer.ASSET_ID_CONSUMER_REST_API;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_FAILURE_REST_API;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_KAFKA_STREAM;
+import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_KAFKA_STREAM_SSL;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_20_SEC_API;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API;
 import static org.eclipse.edc.test.system.LocalProvider.ASSET_ID_REST_API_DELETE_WITHIN_24H;
@@ -99,6 +100,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class LocalEndToEndTests extends AbstractEndToEndTests {
 
     public static final String KAFKA_BROKER_PULL = "KafkaBroker-PULL";
+    private static final String KAFKA_PROXY_SERVICE = "kp-consumer-service";
+    private static final int KAFKA_PROXY_PORT = 30003;
     public static final String SECRET = "a-string-secret-at-least-256-bits-long";
     public static String dummyJwt;
     public static String dummyJwtWithMultipleRoles;
@@ -370,6 +373,17 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
                 "properties", jsonObject2
         ), genericClaimConstraint(MEMBERSHIP_CREDENTIAL_TYPE, "name", "odrl:eq", "consumer"));
 
+        JsonObject jsonObject3 = Json.createObjectBuilder()
+                .add("topic", "ssl-topic")
+                .add("kafka.bootstrap.servers", "proxy-provider-ssl:30006")
+                .add("security.protocol", "SSL")
+                .add("tls_ca_secret", "proxy-provider-tls-ca")
+                .build();
+        PROVIDER.createEntry(ASSET_ID_KAFKA_STREAM_SSL, "Test Asset Kafka SSL", "a kafka stream over TLS only, no SASL", Map.of(
+                "type", "Kafka",
+                "properties", jsonObject3
+        ), genericClaimConstraint(MEMBERSHIP_CREDENTIAL_TYPE, "name", "odrl:eq", "consumer"));
+
         PROVIDER.createEntry(ASSET_ID_REST_API_ROUTE_DOMAIN_RESTRICTED, "Test Asset REST", "a basic REST API", Map.of(
                 "type", "HttpData",
                 "baseUrl", "http://provider-backend:8080/api/provider/data",
@@ -559,6 +573,36 @@ public class LocalEndToEndTests extends AbstractEndToEndTests {
             boolean messageReceived = KafkaIntermediary.waitForKafkaMessage(serviceName, servicePort, topic, expectedMessage, Duration.ofSeconds(20), kafkacatPod);
             CONSUMER.finishDataTransfer(transferProcessId);
             assertTrue(messageReceived, () -> "Expected message not found in Kafka topic within timeout: " + expectedMessage);
+        }
+
+        @Test
+        @Disabled("""
+                Needs a TLS-only upstream broker (proxy-provider-ssl:30006, not defined in this repo) \
+                and the real dse Kafka proxy (kafka-proxy-k8s-manager-core) with a TLS listener, neither \
+                deployed on Lourmel playgrounds (proxy tracked in #788).""")
+        void transfer_kafka_stream_ssl() throws Exception {
+            var transferProcessId = negotiationContractAndStartTransfer(
+                    CONSUMER, PROVIDER, ASSET_ID_KAFKA_STREAM_SSL, KAFKA_BROKER_PULL
+            );
+
+            String upstreamBroker = "proxy-provider-ssl:30006";
+            String topic = "ssl-topic";
+            String expectedMessage = "Hello from provider!";
+            getContractIdFromTransferProcess(CONSUMER, transferProcessId);
+            String proxyPod = discoverPodName("", "kp-consumer-");
+            awaitPodReady(proxyPod);
+            kafkacatPod = discoverPodName("", "kafkacat-");
+            KafkaIntermediary.provider_publish(kafkacatPod, upstreamBroker, topic, false);
+            boolean messageReceived = KafkaIntermediary.waitForKafkaMessage(KAFKA_PROXY_SERVICE, KAFKA_PROXY_PORT, topic, expectedMessage, Duration.ofSeconds(20), kafkacatPod, false);
+            CONSUMER.finishDataTransfer(transferProcessId);
+            assertTrue(messageReceived, () -> "Expected message not found in Kafka topic within timeout: " + expectedMessage);
+        }
+
+        private static void awaitPodReady(String pod) throws IOException, InterruptedException {
+            Process process = new ProcessBuilder("kubectl", "--context", ParticipantConstants.KUBECTL_CONTEXT, "wait", "--for=condition=Ready", "pod/" + pod, "-n", "default", "--timeout=120s")
+                    .redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes());
+            assertThat(process.waitFor()).describedAs("pod %s not ready: %s", pod, output).isZero();
         }
 
         private static String discoverPodName(String transferId, String filter) throws IOException, InterruptedException {

@@ -11,6 +11,7 @@ public class LocalProvider extends AbstractParticipant {
     public static final String POLICY_RESTRICTED_API = "restricted-api";
     public static final String ASSET_ID_REST_20_SEC_API = "rest-api-20s";
     public static final String ASSET_ID_KAFKA_STREAM = "kafka-stream";
+    public static final String ASSET_ID_KAFKA_STREAM_SSL = "kafka-stream-ssl-only";
     public static final String ASSET_ID_KAFKA_PROXY_TEST = "kafka-proxy-test";
     public static final String OAUTH2_CLIENT_SECRET_KEY = "oauth-secret";
     public static final String OAUTH2_CLIENT_SECRET = "supersecret";

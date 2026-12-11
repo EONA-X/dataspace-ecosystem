@@ -14,13 +14,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class KafkaIntermediary {
 
     private static final String PROXY_BROKER = "proxy-provider:30001";
+    private static final String DEFAULT_TOPIC = "tst-topic";
     private static final String SASL_USERNAME = "provider";
     private static final String SASL_PASSWORD = "secret1";
     private static final String CA_CERT_PATH = "/etc/kafka/ca.crt";
 
     public static void provider_publish(String kafkacatPod) {
+        provider_publish(kafkacatPod, PROXY_BROKER, DEFAULT_TOPIC, true);
+    }
+
+    public static void provider_publish(String kafkacatPod, String broker, String topic, boolean useSasl) {
         String message = "Hello from provider!";
-        ProcessBuilder pb = getProcessBuilder(kafkacatPod);
+        ProcessBuilder pb = getProcessBuilder(kafkacatPod, broker, topic, useSasl);
 
         try {
             Process process = pb.start();
@@ -69,18 +74,20 @@ public class KafkaIntermediary {
     public static boolean waitForKafkaMessage(String serviceName, int podPort, String topic,
                                               String expectedMessage, Duration timeout,
                                               String kafkacatPod) throws Exception {
+        return waitForKafkaMessage(serviceName, podPort, topic, expectedMessage, timeout, kafkacatPod, true);
+    }
+
+    public static boolean waitForKafkaMessage(String serviceName, int podPort, String topic,
+                                              String expectedMessage, Duration timeout,
+                                              String kafkacatPod, boolean useSasl) throws Exception {
         List<String> fullCmd = new ArrayList<>(Arrays.asList(
-                "kubectl", "exec", "-i", kafkacatPod, "-n", "default", "--",
+                "kubectl", "--context", ParticipantConstants.KUBECTL_CONTEXT, "exec", "-i", kafkacatPod, "-n", "default", "--",
                 "kcat",
                 "-b", serviceName + ":" + podPort,
                 "-t", topic,
-                "-C", "-o", "beginning", "-q",
-                "-X", "security.protocol=SASL_SSL",
-                "-X", "sasl.mechanism=PLAIN",
-                "-X", "sasl.username=" + SASL_USERNAME,
-                "-X", "sasl.password=" + SASL_PASSWORD,
-                "-X", "ssl.ca.location=" + CA_CERT_PATH
+                "-C", "-o", "beginning", "-q"
         ));
+        fullCmd.addAll(securityArgs(useSasl));
 
         ProcessBuilder pb = new ProcessBuilder(fullCmd);
         pb.redirectErrorStream(true);
@@ -117,22 +124,34 @@ public class KafkaIntermediary {
         return found.get();
     }
 
-    private static ProcessBuilder getProcessBuilder(String kafkacatPod) {
-        List<String> cmd = Arrays.asList(
-                "kubectl", "exec", "-i", kafkacatPod, "-n", "default",
+    private static ProcessBuilder getProcessBuilder(String kafkacatPod, String broker, String topic, boolean useSasl) {
+        List<String> cmd = new ArrayList<>(Arrays.asList(
+                "kubectl", "--context", ParticipantConstants.KUBECTL_CONTEXT, "exec", "-i", kafkacatPod, "-n", "default",
                 "--", "kcat",
-                "-b", PROXY_BROKER,
-                "-t", "tst-topic",
-                "-P",
-                "-X", "security.protocol=SASL_SSL",
-                "-X", "sasl.mechanism=PLAIN",
-                "-X", "sasl.username=" + SASL_USERNAME,
-                "-X", "sasl.password=" + SASL_PASSWORD,
-                "-X", "ssl.ca.location=" + CA_CERT_PATH
-        );
+                "-b", broker,
+                "-t", topic,
+                "-P"
+        ));
+        cmd.addAll(securityArgs(useSasl));
 
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.redirectErrorStream(true);
         return pb;
+    }
+
+    private static List<String> securityArgs(boolean useSasl) {
+        if (useSasl) {
+            return Arrays.asList(
+                    "-X", "security.protocol=SASL_SSL",
+                    "-X", "sasl.mechanism=PLAIN",
+                    "-X", "sasl.username=" + SASL_USERNAME,
+                    "-X", "sasl.password=" + SASL_PASSWORD,
+                    "-X", "ssl.ca.location=" + CA_CERT_PATH
+            );
+        }
+        return Arrays.asList(
+                "-X", "security.protocol=SSL",
+                "-X", "ssl.ca.location=" + CA_CERT_PATH
+        );
     }
 }
