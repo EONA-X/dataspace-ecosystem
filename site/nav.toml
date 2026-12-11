@@ -24,6 +24,7 @@ pages = [
 [[section]]
 title = "Devlog"
 pages = [
+  { path = "docs/devlog/2026-11-27-edc-0.18-runbook-dev.md", title = "2026-11-27: EDC 0.18.1 migration runbook (dev)" },
   { path = "docs/devlog/2026-11-24-edc-0.18-plan-migration.md", title = "2026-11-24: EDC 0.15.0 to 0.18.1 migration plan" },
   { path = "docs/devlog/2026-11-20-edc-0.18-upgrade-guide.md", title = "2026-11-20: EDC upgrade 0.17.0 to 0.18.1" },
   { path = "docs/devlog/2026-11-17-edc-0.17-upgrade-guide.md", title = "2026-11-17: EDC upgrade 0.16.0 to 0.17.0" },
