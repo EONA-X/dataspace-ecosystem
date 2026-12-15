@@ -10,8 +10,8 @@ dependencies {
     runtimeOnly(project(":extensions:identity-hub:participant-activation-healer"))
     runtimeOnly(project(":extensions:common:metrics:custom-micrometer"))
 
-    // Writable ParticipantContextConfigStore (in-memory, re-seeded on every boot by superuser-seed's
-    // manifest vault-config property). identity-hub actually creates its participant via
+    // Writable ParticipantContextConfigStore (in-memory default; the postgresql launcher replaces it with the
+    // SQL store). identity-hub actually creates its participant via
     // ParticipantContextService.createParticipantContext(), which unconditionally calls
     // configService.save() — participant-context-single-vault-seed's store is read-only and throws
     // UnsupportedOperationException there. That extension is only valid for runtimes that never create

@@ -15,7 +15,7 @@ has no main class; it is consumed by the PostgreSQL launcher.
   [`superuser-seed`](../../../extensions/identity-hub/superuser-seed/README.md),
   [`participant-activation-healer`](../../../extensions/identity-hub/participant-activation-healer/README.md) and
   [`custom-micrometer`](../../../extensions/common/metrics/custom-micrometer/README.md).
-- `libs.edc.participant.context.config.core`: writable, in-memory participant-context config store. The read-only store
+- `libs.edc.participant.context.config.core`: writable participant-context config store (in-memory default, replaced by the SQL store in the postgresql launcher). The read-only store
   of `participant-context-single-vault-seed` is not usable here, because the identity hub creates its participant through
   `ParticipantContextService.createParticipantContext()`, which saves a config (comment in `build.gradle.kts`).
 - `libs.bundles.connector`, `libs.edc.identityhub.local.statuslist.publisher` and `libs.edc.identityhub.bom`, the latter

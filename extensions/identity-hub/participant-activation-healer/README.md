@@ -28,7 +28,7 @@ the state is still `CREATED`.
 - `getParticipantContext` fails: no exception, no retry.
 - After four attempts the healer logs a severe message and gives up.
 
-Why: the upstream IdentityHub 0.15.x adds the key pair before activation, and DID publication on `KeyPairAdded` fails
+Why (`ParticipantContextEventCoordinator` unchanged in 0.18.1, checked at tag `v0.18.1`, eona-x/backlog#1470): the upstream IdentityHub 0.15.x adds the key pair before activation, and DID publication on `KeyPairAdded` fails
 while the context is `CREATED` (see the
 [EDC 0.15 upgrade guide](../../../docs/devlog/2026-09-11-edc-0.15-upgrade-guide.md)). Upstream, `DidDocumentServiceImpl.publish` refuses to publish unless the context state is `ACTIVATED`,
 and the `ParticipantContextEventCoordinator` only activates the context after storing the key pairs.

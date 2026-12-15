@@ -42,7 +42,7 @@ Properties live in the module READMEs, not here:
 
 At startup the [superuser-seed](superuser-seed/README.md) creates (or, on restart, only re-seeds the vault config of) the super-user participant context. The [participant-activation-healer](participant-activation-healer/README.md) then re-activates a context left in `CREATED` state, with delays of 3, 8, 20 and 45 s between checks (about 76 s in total).
 
-Why: the upstream IdentityHub 0.15.x adds the key pair before activation, and DID publication on `KeyPairAdded` fails while the context is `CREATED` (see the [EDC 0.15 upgrade guide](../../docs/devlog/2026-09-11-edc-0.15-upgrade-guide.md)). Upstream, `DidDocumentServiceImpl.publish` refuses to publish unless the context state is `ACTIVATED` (`Cannot publish DID ... because the ParticipantContext state is not 'ACTIVATED'`).
+Why (still true in 0.18.1): the upstream IdentityHub 0.15.x adds the key pair before activation, and DID publication on `KeyPairAdded` fails while the context is `CREATED` (see the [EDC 0.15 upgrade guide](../../docs/devlog/2026-09-11-edc-0.15-upgrade-guide.md)). Upstream, `DidDocumentServiceImpl.publish` refuses to publish unless the context state is `ACTIVATED` (`Cannot publish DID ... because the ParticipantContext state is not 'ACTIVATED'`).
 
 ### IATP credential presentation (scope mapping only)
 
@@ -52,7 +52,7 @@ Presentation itself is upstream IdentityHub behaviour (see the upstream document
 
 - Image: built from `launchers/identity-hub/identity-hub-postgresql-hashicorpvault/Dockerfile` (Temurin 21 JRE alpine, non-root user `appuser` uid 1000, OpenTelemetry javaagent, `HEALTHCHECK NONE`). The main class is `org.eclipse.edc.boot.system.runtime.BaseRuntime`.
 - Migrations: Flyway scripts under `db/migration/identity-hub` run through `identity-hub-migration`; see its [README](identity-hub-migration/README.md) and the [Flyway core README](../common/migration/flyway-core/README.md).
-- Restart behaviour: the participant-context config store is in memory, hence the vault config is re-seeded at each start.
+- Restart behaviour: the participant-context config store is SQL-backed since EDC 0.17; the vault config is still upserted at each start (database created before 0.17, changed vault URL or token).
 - Troubleshooting: a participant stuck in `CREATED` after about 76 s is logged as severe by the healer; the seed fails with `EdcException` when the STS public key is missing from the vault.
 
 ## References

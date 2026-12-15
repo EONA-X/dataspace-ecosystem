@@ -124,12 +124,10 @@ public class ParticipantContextSeedExtension implements ServiceExtension {
                 .orElseThrow(failure -> new EdcException(failure.getFailureDetail()));
     }
 
-    // ParticipantContextConfigStore is in-memory only (no persistent SQL-backed variant at EDC 0.15.0), so
-    // it's wiped on every pod restart. createParticipant() below only seeds vault-config via the manifest
-    // at first creation — once the superuser already exists (persisted in participant_context), that path
-    // is skipped on every later boot and vault-config lookups fail with "No configuration found for
-    // participant context" until the participant is deleted and recreated. Force a re-seed here on every
-    // boot regardless of whether creation ran.
+    // createParticipant() only seeds the vault config through the manifest, at first creation. An existing
+    // superuser skips it, and its config row may be missing (database created before the SQL config store of
+    // EDC 0.17) or stale (vault URL, token or folder changed): vault-config lookups would then fail with "No
+    // configuration found for participant context". Upsert it on every boot.
     private void reseedVaultConfig() {
         ofNullable(vaultConfigJson()).ifPresent(json -> {
             var cfg = ParticipantContextConfiguration.Builder.newInstance()

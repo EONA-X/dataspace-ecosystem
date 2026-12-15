@@ -39,7 +39,9 @@ are set; otherwise no vault config is seeded, neither on creation nor on re-seed
 1. `start()` optionally deletes the super-user context (`edc.ih.api.superuser.force.recreate`). A failed delete throws
    `EdcException`, including when the context does not exist yet (upstream `deleteParticipantContext` returns not-found).
 2. If the participant context already exists, only its per-participant vault config (`edc.vault.hashicorp.config`) is
-   re-seeded, because the in-memory config store is wiped on restart.
+   re-seeded (upsert in the SQL config store). Since EDC 0.17 the store is persistent, so this no longer refills a wiped
+   store; it creates the row for a database that predates it and follows a change of the vault URL, token or folder.
+   Kept in 0.18.1 (eona-x/backlog#1470).
 3. Otherwise the seed reads the STS public key from the vault and creates an active participant context with scope
    `identity-api:admin` (`IdentityApiScopes.ADMIN`, EDC 0.18; roles before), key id `<participantId>#my-key`, the
    configured service endpoints and the vault config. A context that already exists is not updated (step 2): one

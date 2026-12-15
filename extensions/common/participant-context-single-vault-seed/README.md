@@ -6,11 +6,14 @@ Provides the participant context services of a single-participant runtime (a run
 creates a participant context itself) and seeds the runtime's own HashiCorp Vault configuration into the private entries of its participant
 context.
 
-It replaces the upstream `SingleParticipantContextDefaultServicesExtension` (module
-`participant-context-single-core`, excluded from the runtime dependencies). The upstream config store only
-fills the public `entries()`, while `ParticipantContextConfig.getSensitiveString` reads only
-`privateEntries()`. A single-participant runtime could therefore never resolve its own per-participant
-vault configuration. This extension provides the same three services and also fills `privateEntries()`.
+It replaces the upstream `ClassicParticipantContextDefaultServicesExtension` (module
+`participant-context-connector-classic-core` since EDC 0.18, `participant-context-single-core` before). The upstream config store only fills the public
+`entries()`, while `ParticipantContextConfig.getSensitiveString` reads only `privateEntries()`. A single-participant runtime could therefore
+never resolve its own per-participant vault configuration. This extension provides the same three services and also
+fills `privateEntries()`. Still the case in 0.18.1 (checked at tag `v0.18.1`, eona-x/backlog#1470).
+
+The launchers exclude the pre-0.18 module name, so on 0.18 the upstream extension is in fact still active next to this one
+(see the upgrade guide, category 6).
 
 ## Usage
 

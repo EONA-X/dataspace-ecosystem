@@ -22,8 +22,8 @@ import java.util.Optional;
 import static org.eclipse.edc.spi.system.ServiceExtensionContext.ANONYMOUS_PARTICIPANT;
 
 /**
- * Replaces upstream's {@code SingleParticipantContextDefaultServicesExtension} (module
- * {@code participant-context-single-core}, excluded from this runtime's dependencies).
+ * Replaces upstream's {@code ClassicParticipantContextDefaultServicesExtension} (module
+ * {@code participant-context-connector-classic-core} since EDC 0.18). Still needed in EDC 0.18.1.
  * <p>
  * Upstream's {@code SingleParticipantContextConfigStore} only ever populates the config's public
  * {@code entries()}, never {@code privateEntries()} — but {@code ParticipantContextConfig.getSensitiveString}
