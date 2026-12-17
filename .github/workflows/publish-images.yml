@@ -36,7 +36,7 @@ on:
           - authority     # what the dataspace operator runs
           - all
       tag:
-        description: "Image tag (default: short SHA; 'latest' is promoted on the default branch)"
+        description: "Image tag (default: short SHA; 'latest' is promoted on the default branch when both platforms are built)"
         type: string
         required: false
       platforms:
@@ -234,7 +234,12 @@ jobs:
   # at a mix of versions. Promotion re-tags the pushed sha image, no rebuild.
   promote-latest:
     needs: [prepare, publish]
-    if: needs.publish.result == 'success' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # A dispatch restricted to linux/amd64 must not move `latest`: arm64 pulls
+    # would break.
+    if: >-
+      needs.publish.result == 'success'
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'linux/amd64,linux/arm64')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
